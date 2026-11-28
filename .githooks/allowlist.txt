@@ -31,6 +31,7 @@ studio/js/elim.js
 studio/js/engine.js
 studio/js/hap-data.js
 studio/js/ipucu.js
+studio/js/fsrs.js
 studio/js/gen/alacak_devri.js
 studio/js/gen/bosanma.js
 studio/js/gen/ceza_suc.js
