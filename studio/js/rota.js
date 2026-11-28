@@ -40,7 +40,7 @@
    veya yeniden yayınlama yasaktır. Lisans: depo kökündeki LICENSE dosyası. */
 
 import { questionById, pastExamList, pastExamQuestions, aiQuestions, tierOf, topicById, questionsOfTopic, questionsOf, SUBJECT_BY_ID, subjectName, shuffle, TIER_REAL, TIER_DENEME, TIER_AI, TIER_ADV, aiModelRank } from './data.js';
-import { state, todayKey, lastExam, EXAM_DATE } from './store.js';
+import { state, todayKey, lastExam, EXAM_DATE, hapTaze } from './store.js';
 import { dueQuestions, leechQuestions, karmaWeights, isDeadlinesQuestion, BOXES } from './engine.js';
 import { denemeLabel, arsivLabel } from './labels.js';
 import { HAP } from './hap-data.js';
@@ -451,7 +451,7 @@ export function rota(opts = {}) {
 
   // ---- 2. tam prova ----
   const ex = lastExam();
-  const denemeBugun = (S.exams || []).some(e => gunOf(e.at) === today);
+  const denemeBugun = (S.exams || []).some(e => !e.mini && gunOf(e.at) === today);
   const yas = ex ? gunFarki(gunOf(ex.at), today) : Infinity;
   // Tam deneme sıklığı sınava kalan güne göre kademelidir (koc.js
   // denemeAraligi): uzakta haftada bir, yaklaştıkça sıklaşır, son hafta her
@@ -462,7 +462,7 @@ export function rota(opts = {}) {
   const denemeGerek = !opts.examActive && D >= 1 && yas >= denemeAra;
   let denemeAdimi = null;
   if (denemeBugun) {
-    const e = (S.exams || []).filter(x => gunOf(x.at) === today).slice(-1)[0];
+    const e = (S.exams || []).filter(x => !x.mini && gunOf(x.at) === today).slice(-1)[0];
     denemeAdimi = {
       id: 'deneme', tur: 'deneme', baslik: 'Günün denemesi',
       neden: `Bugünkü deneme: ${e.net} net${e.label ? ' · ' + e.label : ''}.`,
@@ -556,16 +556,31 @@ export function rota(opts = {}) {
     plan: 0, yapilan: c.akis,
     cta: 'Akışa gir', launch: { tur: 'akis' }
   };
-  // ---- okuma kartları (26 Eylül 2026, kullanıcı kararı) ----
-  // Son günlerde gün, dört sınavın en çok sorduğu konuların okuma kartlarıyla
-  // açılır; soru çözmeye ondan sonra geçilir. Okundu kaydı S.hap'te.
-  const hapOkunan = HAP.filter(h => (S.hap || {})[h.id]).length;
-  const hap = D <= 4 ? {
-    id: 'hap', tur: 'hap', baslik: 'Önce oku: sınav kartları',
-    neden: 'Dört sınavın en çok sorduğu konular, sınav sırasıyla. Her kartta sınanan kural ve kurulan tuzak var; okudukça işaretle, sonra soruya geç.',
-    plan: HAP.length, yapilan: Math.min(hapOkunan, HAP.length),
-    birim: 'kart', cta: hapOkunan ? 'Okumaya devam et' : 'Okumaya başla', launch: { tur: 'hap' }
-  } : null;
+  // ---- sınav kartları (26 Eylül 2026; 28 Kasım 2026'da aralıklı yeniden öğrenme) ----
+  // Kart okunmaz, hatırlanır; hatırlanan kart 3-8-20-45 gün sonra geri gelir
+  // (store.js hapTaze). Adım iki durumda görünür: son 4 gün (bütün kartlar) ya
+  // da önceden hatırlanmış kartların dönüş günü gelmişse. Hiç açılmamış kart
+  // her gün dürtmez; kartlara başlayan kişiyi ise takvim geri çağırır.
+  const hapN = S.hapN || {};
+  const hapHazir = HAP.filter(h => hapTaze(h.id, today)).length;
+  const hapDonen = HAP.filter(h => (hapN[h.id] || 0) >= 1 && !hapTaze(h.id, today)).length;
+  const hapBugun = HAP.filter(h => (S.hap || {})[h.id] === today && (hapN[h.id] || 0) >= 1).length;
+  let hap = null;
+  if (D <= 4) {
+    hap = {
+      id: 'hap', tur: 'hap', baslik: 'Önce hatırla: sınav kartları',
+      neden: 'Dört sınavın en çok sorduğu konular, sınav sırasıyla. Kartı açmadan önce boşlukları zihninde doldur, sonra aç.',
+      plan: HAP.length, yapilan: Math.min(hapHazir, HAP.length),
+      birim: 'kart', cta: hapHazir ? 'Kartlara devam et' : 'Kartlara başla', launch: { tur: 'hap' }
+    };
+  } else if (hapDonen || hapBugun) {
+    hap = {
+      id: 'hap', tur: 'hap', baslik: 'Sınav kartları',
+      neden: 'Hatırladığın kartların dönüş günü geldi. Önce hatırla, sonra aç.',
+      plan: hapDonen + hapBugun, yapilan: hapBugun,
+      birim: 'kart', cta: 'Kartları aç', launch: { tur: 'hap' }
+    };
+  }
 
   // ---- sıra ----
   // Okuma kartları ve deneme ilk sırada ama kilit değil: satırdan istediğin adımı açabilirsin.
