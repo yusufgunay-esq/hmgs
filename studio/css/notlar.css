@@ -313,6 +313,33 @@
 .hp-card.is-folded .hp-f { display: none; }
 .hp-card.is-folded .hp-done { align-self: center; flex: none; }
 
+/* önce hatırla: kalın çekirdek boşluk olur (28 Kasım 2026) */
+.hp-gap {
+  display: inline; font: inherit; font-weight: 600; line-height: inherit;
+  color: transparent; background: var(--bg-sunk);
+  border-bottom: 1.5px solid var(--line-strong); border-radius: 4px;
+  padding: 0 0.3em; margin: 0 0.05em; cursor: pointer; user-select: none;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  transition: color .18s ease, background .18s ease;
+}
+.hp-gap:hover { background: var(--bg-hover); }
+.hp-gap:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.hp-gap.is-open { color: var(--ink); background: var(--accent-soft); border-bottom-color: transparent; cursor: default; user-select: text; }
+.hp-acts { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.hp-again { font-size: 0.74rem; font-weight: 600; color: var(--warn); margin-right: auto; }
+.hp-btn {
+  display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.4rem;
+  font-size: 0.84rem; font-weight: 600; padding: 0.45rem 1rem; border-radius: 999px;
+  transition: background .2s ease, color .2s ease, filter .2s ease;
+}
+.hp-btn svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hp-show { background: var(--accent-soft); color: var(--accent-ink); }
+.hp-hit { background: var(--ok-soft); color: var(--ok); }
+.hp-miss { background: var(--bg-sunk); color: var(--ink-2); }
+.hp-btn:hover { filter: brightness(0.96); }
+.hp-card.is-due .hp-acts { margin-left: auto; }
+.hp-card.is-due.is-open .hp-acts { justify-content: flex-end; }
+
 /* ders sonu */
 .hp-end { margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--line); scroll-margin-bottom: 6rem; }
 .hp-end .nt-pager { margin-top: 0; }
