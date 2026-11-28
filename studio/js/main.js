@@ -20,7 +20,7 @@ import { applySrsPolicy } from './engine.js';
 import { kuralToggle } from './kural.js';
 import {
   adhdSettings, updateAdhdSettings, applyFocusRail, toggleFocusRail,
-  selectFocusSentence, stepFocusSentence, toggleExplanationDOM, toggleBrownNoise
+  toggleRecallFirst, selectFocusSentence, stepFocusSentence, toggleExplanationDOM, toggleBrownNoise
 } from './adhd.js';
 
 
@@ -390,6 +390,9 @@ document.addEventListener('click', async e => {
 
     /* --- akış modu --- */
     case 'akim-start':         akim.startSecili(); break;
+    case 'akim-start-due':     akim.startDue(); break;
+    case 'akim-retry-run':     akim.startRetryRun(); break;
+    case 'akim-reveal-opts':   akim.revealOptions(); break;
     case 'akim-ders':          akim.toggleDers(el.dataset.id); break;
     case 'akim-ders-hepsi':    akim.dersHepsi(); break;
     case 'akim-ders-temizle':  akim.dersTemizle(); break;
@@ -411,6 +414,13 @@ document.addEventListener('click', async e => {
       toast(on ? 'Odak satırı açık · cümleye tıkla veya ↓↑ ile ilerle' : 'Odak satırı kapatıldı');
       break;
     }
+    case 'adhd-toggle-recall': {
+      const on = toggleRecallFirst();
+      akim.syncRecallMode(on);
+      toast(on ? 'Önce düşün açık · şıklar gizli başlar' : 'Önce düşün kapatıldı');
+      if (currentView === 'progress') progress.render();
+      break;
+    }
     case 'adhd-toggle-noise': {
       const on = toggleBrownNoise();
       toast(on ? 'Odak sesi açık (yumuşak kahverengi gürültü)' : 'Odak sesi kapatıldı');
@@ -423,6 +433,11 @@ document.addEventListener('click', async e => {
       if (k === 'roundSize') updateAdhdSettings({ roundSize: Number(v) === 10 ? 10 : 5 });
       else if (k === 'cleanToday') updateAdhdSettings({ cleanToday: v === 'true' });
       else if (k === 'compactFeedback') updateAdhdSettings({ compactFeedback: v === 'true' });
+      else if (k === 'recallFirst') {
+        const on = v === 'true';
+        updateAdhdSettings({ recallFirst: on });
+        akim.syncRecallMode(on);
+      }
       else if (k === 'dailyMin') {
         updateAdhdSettings({ dailyMin: Math.max(0, Math.round(Number(v) || 0)) });
         esikSifirla();
@@ -641,6 +656,13 @@ document.addEventListener('keydown', e => {
   } else if (currentView === 'akim' && akim.hasSession()) {
     if (e.key === 'Escape') { akim.quit(); e.preventDefault(); return; }
     if (k === 'G') { akim.askGemini(); e.preventDefault(); return; }
+    if (k === 'R') {
+      const on = toggleRecallFirst();
+      akim.syncRecallMode(on);
+      toast(on ? 'Önce düşün açık (şıkları gizle)' : 'Önce düşün kapalı');
+      e.preventDefault();
+      return;
+    }
     if (k === 'F') {
       const on = toggleFocusRail();
       toast(on ? 'Odak satırı açık (↓↑)' : 'Odak satırı kapalı');
@@ -658,7 +680,17 @@ document.addEventListener('keydown', e => {
       if (e.key === 'Enter' || e.key === ' ') { akim.next(); e.preventDefault(); }
       else if (k === 'D') { toggleExplanationDOM('#view-akim'); e.preventDefault(); }
     } else {
+      if (akim.isRecallVeiled() && (e.key === ' ' || e.key === 'Enter')) {
+        akim.revealOptions();
+        e.preventDefault();
+        return;
+      }
       if (k === 'P') { akim.park(); e.preventDefault(); return; }
+      if (e.shiftKey && ['A', 'B', 'C', 'D', 'E'].includes(k)) {
+        akim.eliminateOption(k);
+        e.preventDefault();
+        return;
+      }
       if (adhdSettings().focusRail && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
         if (stepFocusSentence(e.key === 'ArrowDown' ? 1 : -1, '#view-akim')) { e.preventDefault(); return; }
       }
@@ -701,6 +733,27 @@ window.addEventListener('popstate', e => {
 
 window.addEventListener('beforeunload', e => {
   if (exam.active()) { e.preventDefault(); e.returnValue = ''; }
+});
+
+window.addEventListener('pagehide', () => {
+  akim.flushRun();
+  practice.flushSession();
+});
+
+/* Sağ tıkla şık eleme (Little & Bjork 2012: rekabetçi çeldirici ayrımı, sıfır sürtünme) */
+document.addEventListener('contextmenu', e => {
+  const opt = e.target.closest('.opt[data-key]');
+  if (!opt || opt.classList.contains('done')) return;
+  if (currentView === 'akim' && akim.hasSession() && !akim.isAnswered()) {
+    e.preventDefault();
+    akim.eliminateOption(opt.dataset.key);
+  } else if (currentView === 'practice' && practice.hasSession() && !practice.isAnswered()) {
+    e.preventDefault();
+    practice.eliminateOption(opt.dataset.key);
+  } else if (currentView === 'exam' && exam.active()) {
+    e.preventDefault();
+    exam.eliminateOption(opt.dataset.key);
+  }
 });
 
 /* ---------- Kütüphane Eşitleme Ekranı (İlk Açılış) ---------- */
