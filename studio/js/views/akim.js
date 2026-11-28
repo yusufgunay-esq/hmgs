@@ -40,7 +40,6 @@ import {
 } from '../engine.js';
 import { premiseHTML, optionRowHTML, toggleOption, togglePremise } from '../elim.js';
 import { kuralButtonHTML } from '../kural.js';
-import { kurtarmaRadariHTML } from '../tuyolar.js';
 import { buildHints, hintPanelHTML, applyHintEliminations } from '../ipucu.js';
 import { buildGeminiPrompt, queueSessionForTakip, pushSessionToDriveDirectly, pushToLocalServer } from './practice.js';
 import {
@@ -875,14 +874,6 @@ function paintResult(q, chosen, row, sched, ms) {
     ? mapMiniHTML(q.subjectId, !!(entry && entry.lit), !!(entry && entry.sealed))
     : `<div class="akim-map-mini off"><span class="akim-map-mini-name">İleri havuz · haritanın dışında</span></div>`;
 
-  const radarRaw = kurtarmaRadariHTML({ q, chosen, ok: row.ok, sec, isReview: false, isMarked: false });
-  const radarFold = radarRaw
-    ? `<details class="akim-fold">
-        <summary><span class="ak-etiket">Sınav radarı</span></summary>
-        <div class="akim-fold-body">${radarRaw}</div>
-      </details>`
-    : '';
-
   const topic = q.topicId ? topicById.get(q.topicId) : null;
   const metaParts = [sourceText(q), subjectName(q.subjectId), cleanTopicLabel(topic), q.legalBasis].filter(Boolean);
 
@@ -908,7 +899,6 @@ function paintResult(q, chosen, row, sched, ms) {
         <div class="fb-body">
           ${progressiveExplanationHTML(q.explanation || 'Bu soru için gerekçeli açıklama henüz yazılmamış.', richBlock)}
           ${mapBlock}
-          ${radarFold}
           <div class="fb-meta-inline">${esc(metaParts.join(' · '))}</div>
           <div class="kural-slot" id="kural-slot" hidden></div>
         </div>
