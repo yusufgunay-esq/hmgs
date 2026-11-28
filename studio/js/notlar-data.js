@@ -555,8 +555,8 @@ export const DERSLER = [
 /* Taktik sayfası: sınavın tamamına dair ölçülen kurallar */
 export const TAKTIK = [
   { b: 'Boş bırakma', t: 'Yanlış doğruyu götürmüyor. Son dakikada boş kalanları işaretle.' },
-  { b: 'Her 3-4 sorudan biri ters kök', t: '"Değildir, yanlıştır, sayılmamıştır" 460 sorunun %30\'u. HMK, CMK, İYUK, Borçlar ve Avukatlıkta yarıya yakın.' },
-  { b: 'Öncüllüde bir öncülü kesin ele', t: 'Üç öncüllü sorularda cevap %67 iki öncül birleşimi; "I, II ve III" yalnız %8. Kesin yanlış bulduğun öncülü içeren şıkları çiz, 5 şık 2\'ye iner.' },
+  { b: 'Her 3-4 sorudan biri ters kök', t: '"Değildir, yanlıştır, sayılmamıştır" beş sınavın 580 sorusunun %31\'i. HMK, CMK, İYUK, Borçlar ve Avukatlıkta yarıya yakın.' },
+  { b: 'Öncüllüde bir öncülü kesin ele', t: 'Öncüllü soru artıyor: 2024\'te 13, Eylül 2026\'da 30. Kesin yanlış bulduğun öncülü içeren şıkları çiz, 5 şık çoğu zaman 2\'ye iner. Cevabın iki öncül olması eğilim, kural değil (beş sınavda %63, Eylül 2026\'da %50).' },
   { b: '90 saniye sınırı', t: 'Soru başına ortalama 77,5 saniye. 90\'ı geçeni işaretle, dönüşte gel.' },
   { b: 'Sondan başlamak bir seçenek', t: '97–120 arası 24 soru tanım ve kimlik sorusu, şıklar çok kısa. Önce onları bitirip kazandığın süreyi Medeni, Borçlar ve HMK\'ya aktarabilirsin.' },
   { b: 'Harf tahmini yapma', t: 'Cevap harflerinin dağılımı istatistik olarak anlamlı değil. Kararsızlıkta öncül eleme ve kök okuma kazandırır.' },
