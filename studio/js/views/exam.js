@@ -12,14 +12,13 @@
 
 import { esc, rich, richBlock, stripEmoji, splitStem, fmtClock, emptyState, $, toast } from '../ui.js';
 import { buildAlgorithmicExamSet, buildAiExamSet, getAlgorithmicExamPreview, subjectName, SUBJECTS, topicById, questionById, questionsBySubject, pastExamList, pastExamQuestions, denemeSetList, denemeSetQuestions } from '../data.js';
-import { recordAnswer, markExamAnswerAttention, save, saveExam, state, lastExam, EXAM_TOTAL, PASS_CORRECT } from '../store.js';
+import { recordAnswer, markExamAnswerAttention, save, saveExam, state, lastExam, lastAnyExam, EXAM_TOTAL, PASS_CORRECT } from '../store.js';
 import { scheduleAfterAnswer, scoreOf } from '../engine.js';
 import { premiseHTML, optionRowHTML, toggleOption, togglePremise, extractNumerals, isAutoStruck } from '../elim.js';
 import { bookLocationFor, NO_BOOK_SUBJECTS } from '../book-map.js';
 import { pushStudioQueueToDrive, getActiveToken, setActiveToken, requestSilentToken } from '../vault-client.js';
 import { buildGeminiPrompt } from './practice.js';
 import { arsivLabel, denemeLabel, arsivStartLabel, denemeStartLabel, SECTION } from '../labels.js';
-import { kurtarmaRadariHTML } from '../tuyolar.js';
 import { adhdSettings, negativeBannerHTML, enhanceAskHTML, examQuarterMeta, noiseButtonHTML } from '../adhd.js';
 
 /** HMGS: 120 soru / 155 dakika (Adalet Bakanlığı PGM, 27 Eylül 2026 ilanı:
@@ -110,13 +109,70 @@ export function startAi() {
   return beginExam(questions, { shortfall, label: 'Yapay Zeka Denemesi', real: 'ai_hmgs' });
 }
 
-function beginExam(questions, { shortfall, label, real, stats }) {
+/**
+ * Mini Deneme (30 soru · 38 dakika · resmi ders ağırlığıyla ölçekli hızlı prova).
+ * 120 soruluk algoritmik denemenin kitapçık sırasını ve görülmemiş önceliğini
+ * korur; Hamilton (en büyük artık) yöntemiyle her dersi tam 30 soruya ölçekler.
+ */
+export function startMini() {
+  const s = state();
+  const seen = new Map((s.answers || []).map(a => [a.qId, new Date(a.at || 0).getTime()]));
+  const lastOk = new Map((s.answers || []).map(a => [a.qId, !!a.ok]));
+  const lastWrong = new Set([...lastOk].filter(([, ok]) => !ok).map(([id]) => id));
+  const { questions } = buildAlgorithmicExamSet(seen, lastWrong);
+  const TARGET = 30;
+
+  let picked = [];
+  if (questions.length <= TARGET) {
+    picked = questions.slice();
+  } else {
+    const bySubj = new Map();
+    const order = [];
+    for (const q of questions) {
+      if (!bySubj.has(q.subjectId)) {
+        bySubj.set(q.subjectId, []);
+        order.push(q.subjectId);
+      }
+      bySubj.get(q.subjectId).push(q);
+    }
+    const totalAvail = questions.length;
+    const plan = order.map(id => {
+      const exact = (bySubj.get(id).length * TARGET) / totalAvail;
+      const base = Math.floor(exact);
+      return { id, base, rem: exact - base, take: base };
+    });
+    let used = plan.reduce((sum, p) => sum + p.base, 0);
+    const byRem = plan.slice().sort((a, b) => b.rem - a.rem);
+    for (const p of byRem) {
+      if (used >= TARGET) break;
+      if (p.take < bySubj.get(p.id).length) {
+        p.take++;
+        used++;
+      }
+    }
+    const quota = new Map(plan.map(p => [p.id, p.take]));
+    for (const id of order) {
+      const n = quota.get(id) || 0;
+      if (n > 0) picked.push(...bySubj.get(id).slice(0, n));
+    }
+  }
+
+  return beginExam(picked, {
+    shortfall: [],
+    label: 'Mini Deneme (30 soru)',
+    real: 'mini_30',
+    durationMs: 38 * 60 * 1000,
+    mini: true
+  });
+}
+
+function beginExam(questions, { shortfall, label, real, stats, durationMs: customDurationMs, mini = false }) {
   /* أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ · بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ · رَبِّ يَسِّرْ وَلَا تُعَسِّرْ رَبِّ تَمِّمْ بِالْخَيْرِ */
   if (questions.length < 20) {
     toast('Deneme için havuz çok küçük.');
     return false;
   }
-  const durationMs = questions.length <= 100 ? (130 * 60 * 1000) : DURATION_MS;
+  const durationMs = customDurationMs || (questions.length <= 100 ? (130 * 60 * 1000) : DURATION_MS);
   E = {
     questions,
     i: 0,
@@ -131,6 +187,7 @@ function beginExam(questions, { shortfall, label, real, stats }) {
     shortfall: shortfall || [],
     label,
     real,
+    mini: !!mini,
     finished: false,
     // Sınav boyunca her sorunun elenen şıkları ve öncülleri hafızada tutulur.
     elimOptions: new Array(questions.length).fill(null).map(() => new Set()),
@@ -157,7 +214,7 @@ export function activeResult() {
     if (fresh) lastResult = fresh;
   }
   if (!lastResult) {
-    lastResult = lastExam();
+    lastResult = lastAnyExam();
   }
   return lastResult;
 }
@@ -236,21 +293,37 @@ export function render() {
 
     host.innerHTML = `<div class="wrap">
       <h1 class="page">Deneme Sınavı</h1>
-      <p class="page-sub">120 soru · 155 dakika · resmi ders dağılımı</p>
+      <p class="page-sub">120 soruluk tam simülasyon ya da 30 soruluk hızlı prova</p>
+
+      <!-- 1. BİRİNCİL ODAK: AKILLI DENEME + MİNİ DENEME -->
+      <div class="exam-hero-grid">
+        <div class="card exam-hero-card"
+             title="Görmediğin sorular önce gelir; ders dağılımı gerçek sınavla aynı. Havuzda ${prev.unseenAvailable} görülmemiş soru var.">
+          <div>
+            <h2 class="exam-hero-title">Akıllı deneme</h2>
+            <p class="exam-hero-sub">120 soru · 155 dakika · görülmemiş öncelikli</p>
+          </div>
+          <button class="btn" data-act="exam-start-smart">Başlat</button>
+        </div>
+        <div class="card exam-hero-card"
+             title="Resmi ders dağılımı 1:4 oranında ölçeklenir; 38 dakikada hızlı seviye provası.">
+          <div>
+            <h2 class="exam-hero-title">Mini deneme</h2>
+            <p class="exam-hero-sub">30 soru · 38 dakika · resmi oranlı hızlı prova</p>
+          </div>
+          <button class="btn btn-2" data-act="exam-start-mini">Başlat</button>
+        </div>
+      </div>
+
       ${res ? resultBlock(res, true) : ''}
       ${pastExams.length > 1 ? pastExamsBlock(pastExams, res?.id) : ''}
-
-      <!-- 1. BİRİNCİL ODAK: AKILLI ALGORİTMİK DENEME -->
-      <div class="card" style="margin-top:1.25rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem"
-           title="Görmediğin sorular önce gelir; ders dağılımı gerçek sınavla aynı. Havuzda ${prev.unseenAvailable} görülmemiş soru var.">
-        <h2 style="font-size:1.15rem;font-weight:700;margin:0;color:var(--ink)">Akıllı deneme</h2>
-        <button class="btn" data-act="exam-start-smart" style="font-size:0.95rem;padding:0.65rem 1.3rem;font-weight:600">Başlat</button>
-      </div>
 
       <!-- 2. BÖLÜM: RESMİ ÇIKMIŞ SINAVLAR -->
       ${reals.length ? `
       <div style="margin-top:2rem">
-        <h3 style="font-size:1.05rem;font-weight:700;margin:0 0 0.75rem 0;color:var(--ink)">${esc(SECTION.arsiv())}</h3>
+        <div class="exam-sec-head">
+          <h3 style="font-size:1.05rem;font-weight:700;margin:0;color:var(--ink)">${esc(SECTION.arsiv())}</h3>
+        </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:0.85rem">
           ${reals.map(r => {
             const past = (s.exams || []).filter(e => e.real === r.id);
@@ -555,9 +628,10 @@ export function finish(auto = false) {
   if (!E || E.finished) return;
   const blanks = E.answers.filter(a => a === null).length;
   const left = E.endsAt - Date.now();
-  if (!auto && left > ERKEN_BITIS_MS) {
+  const earlyCut = E.mini ? (5 * 60 * 1000) : ERKEN_BITIS_MS;
+  if (!auto && left > earlyCut) {
     const dk = Math.round(left / 60000);
-    const once = lastExam();
+    const once = E.mini ? null : lastExam();
     const gecmis = once && once.durationMs ? ` Son denemen ${Math.round(once.durationMs / 60000)} dakikada bitti.` : '';
     if (E.marked.size) {
       if (!confirm(`${dk} dakikan duruyor.${gecmis} Gerçek sınavda bu süre, kuşkulu işaretlediğin ${E.marked.size} soruya dönmek içindir.\n\nTamam: yine de bitir · İptal: ilk kuşkulu soruya git`)) {
@@ -696,6 +770,7 @@ export function finish(auto = false) {
     at: new Date().toISOString(),
     label: E.label,
     real: E.real,
+    mini: !!E.mini,
     durationMs: Date.now() - E.startedAt,
     total, correct,
     wrong: E.answers.filter((a, i) => a !== null && a !== E.questions[i].correct).length,
@@ -1116,9 +1191,11 @@ function counts(r) {
 
 /** Üst şerit: net, baraj çubuğu ve beş sayı, tek satırda. */
 function scoreHTML(r) {
-  const pct = Math.min(100, Math.round((r.correct / PASS_CORRECT) * 100));
+  const total = r.total || EXAM_TOTAL;
+  const passMark = Math.ceil(total * 0.7);
+  const pct = Math.min(100, Math.round((r.correct / passMark) * 100));
   const c = counts(r);
-  const gap = PASS_CORRECT - r.correct;
+  const gap = Math.max(0, passMark - r.correct);
   const stat = (k, v, cls, filterKey) => filterKey
     ? `<button class="rv-stat clickable" data-act="exam-filter" data-f="${filterKey}" title="${esc(k)} filtrele"><span class="rv-stat-v ${v ? cls : 'zero'}">${v}</span><span class="rv-stat-k">${esc(k)}</span></button>`
     : `<div class="rv-stat"><span class="rv-stat-v ${v ? cls : 'zero'}">${v}</span><span class="rv-stat-k">${esc(k)}</span></div>`;
@@ -1127,9 +1204,9 @@ function scoreHTML(r) {
       <div class="rv-score-main">
         <div class="rv-net ${r.pass ? 'pass' : 'fail'}">${r.net}<span>net</span></div>
         <div class="rv-score-sub">
-          <div>${r.points} puan · baraj ${PASS_CORRECT} net</div>
+          <div>${r.points} puan · baraj ${passMark} net</div>
           <div class="rv-bar ${r.pass ? 'ok' : 'no'}"><i style="width:${pct}%"></i></div>
-          <div class="rv-score-verdict">${r.pass ? 'Baraj üstündesin; güvenli hedef 95 net.' : `Baraja ${gap} net var.`}</div>
+          <div class="rv-score-verdict">${r.pass ? (total >= 120 ? 'Baraj üstündesin; güvenli hedef 95 net.' : 'Baraj üstündesin.') : `Baraja ${gap} net var.`}</div>
         </div>
       </div>
       <div class="rv-stats">
@@ -1259,14 +1336,6 @@ function readerInner(r) {
         <div class="rv-why-h"><span>Çözüm</span>${m.legalBasis ? `<span class="rv-basis">${esc(m.legalBasis)}</span>` : ''}</div>
         ${m.explanation ? `<div class="rv-why-b">${richBlock(m.explanation)}</div>` : ''}
       </section>` : ''}
-      ${kurtarmaRadariHTML({
-        q: m,
-        chosen: m.chosen,
-        ok: m.ok,
-        sec: m.ms ? m.ms / 1000 : 0,
-        isReview: true,
-        isMarked: m.doubt || m.bucket === 'eksik' || m.bucket === 'sans'
-      })}
       <div class="rv-actions">
         <button class="btn btn-2 btn-s" data-act="rv-analyze">${g} <span class="kbd">G</span></button>
         <div class="rv-nav-bottom">

@@ -584,6 +584,38 @@ export function todayKey(d = new Date()) {
   return d.toISOString().slice(0, 10);
 }
 
+/* ---------- Hap kartları: aralıklı yeniden öğrenme ----------
+   Kart okunmaz, hatırlanır (Dunlosky 2013: yeniden okuma düşük, kendini sınama
+   ve aralıklı çalışma yüksek fayda; Rawson & Dunlosky: hatırlayana kadar sına,
+   sonra günler sonra yeniden dön). S.hap[id] = son başarılı hatırlama günü,
+   S.hapN[id] = art arda başarılı dönüş sayısı. Aralık n'e göre açılır.
+   Eski "Okudum" kayıtlarında hapN yok → n = 0 → hemen yoklanır (okumak
+   hatırlamak değildi). */
+export const HAP_ARALIK = [0, 3, 8, 20, 45];
+export function hapVade(id) {
+  const t = S.hap && S.hap[id];
+  if (!t || typeof t !== 'string') return null;
+  const n = (S.hapN && S.hapN[id]) || 0;
+  const d = new Date(t.slice(0, 10) + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + HAP_ARALIK[Math.min(n, HAP_ARALIK.length - 1)]);
+  return d.toISOString().slice(0, 10);
+}
+/** Kart şu an "hazır" mı (vadesi gelmemiş)? */
+export function hapTaze(id, today = todayKey()) {
+  const v = hapVade(id);
+  return !!v && today < v;
+}
+/** Hatırladım: vade bir basamak açılır. Tekrar: n = 0, vade bugün; kart bu
+    oturumda yeniden sorulur. Tarih her iki durumda da yazılır ki Drive
+    birleştirmesi "son kayıt kazanır" kuralıyla hangisinin yeni olduğunu bilsin. */
+export function hapKaydet(id, hatirladi, today = todayKey()) {
+  if (!S.hap || typeof S.hap !== 'object') S.hap = {};
+  if (!S.hapN || typeof S.hapN !== 'object') S.hapN = {};
+  S.hap[id] = today;
+  S.hapN[id] = hatirladi ? ((S.hapN[id] || 0) + 1) : 0;
+  save();
+}
+
 export function answersToday() {
   const k = todayKey();
   return S.answers.filter(a => a.at.slice(0, 10) === k);
@@ -601,7 +633,16 @@ export function streak() {
   return n;
 }
 
-export function lastExam() { return S.exams.length ? S.exams[S.exams.length - 1] : null; }
+/**
+ * Son TAM deneme. Mini deneme (30 soru) ölçüm değil prova: deneme takvimini
+ * (rota, koç), net teşhisini ve "son deneme" sayısını o sürmez. Mini sonucu
+ * Deneme ekranında görünür (lastAnyExam).
+ */
+export function lastExam() {
+  for (let i = S.exams.length - 1; i >= 0; i--) if (!S.exams[i]?.mini) return S.exams[i];
+  return null;
+}
+export function lastAnyExam() { return S.exams.length ? S.exams[S.exams.length - 1] : null; }
 
 /**
  * Bugünün koç planı — yalnızca BUGÜNE ait kayıt geçerli sayılır. Dünün planı

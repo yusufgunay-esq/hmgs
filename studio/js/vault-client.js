@@ -562,8 +562,23 @@ export function mergeStudioStates(local, remote) {
   (remote.drills || []).forEach(d => drillsMap.set(d.ts || d.startedAt, d));
   const mergedDrills = Array.from(drillsMap.values());
 
+  // 7. Hap kartları (aralıklı yeniden öğrenme): kart başına son tarih kazanır,
+  // aynı gün iki cihazda farklı sonuç varsa büyük n. Eskiden yalnız yerel kayıt
+  // tutuluyordu; telefonda hatırlanan kart bilgisayara hiç gelmiyordu.
+  const mergedHap = {}, mergedHapN = {};
+  const hapIds = new Set([...Object.keys(local.hap || {}), ...Object.keys(remote.hap || {})]);
+  for (const id of hapIds) {
+    const lt = (local.hap || {})[id], rt = (remote.hap || {})[id];
+    const ln = (local.hapN || {})[id] || 0, rn = (remote.hapN || {})[id] || 0;
+    const uzak = !lt || (rt && (String(rt) > String(lt) || (String(rt) === String(lt) && rn > ln)));
+    mergedHap[id] = uzak ? rt : lt;
+    mergedHapN[id] = uzak ? rn : ln;
+  }
+
   return {
     ...local,
+    hap: mergedHap,
+    hapN: mergedHapN,
     answers: mergedAnswers,
     srs: mergedSRS,
     exams: mergedExams,

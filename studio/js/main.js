@@ -37,7 +37,9 @@ import { rota, adimSorulari, kagitSorulari, konuSetSorulari } from './rota.js';
 
 
 const VIEWS = ['today', 'odevler', 'flow', 'notlar', 'akim', 'practice', 'pratik', 'exam', 'progress'];
+const LEARN_VIEWS = new Set(['notlar', 'flow', 'pratik']);
 let currentView = 'today';
+let lastLearnView = 'notlar';
 let lastAction = null;
 
 /* ---------- günlük minimum: dolduğu an tek satır ----------
@@ -106,10 +108,12 @@ try {
 /* ---------- yönlendirme ---------- */
 
 function show(view, push = true) {
-  // Ödevler sekmesi 23 Eylül 2026'da kaldırıldı: ödevler artık Bugün
-  // rotasında "Konu ödevi" adımı (rota.js konuOdevleri). Eski bağlantılar Bugün'e düşer.
+  // Ödevler sekmesi 23 Eylül 2026'da kaldırıldı: eski bağlantılar Bugün'e düşer.
   if (view === 'odevler') view = 'today';
+  // Öğren sekmesi: Sınav kartları (notlar) · Konular (flow) · Vaka Pratiği (pratik) tek çatı altında.
+  if (view === 'ogren') view = lastLearnView;
   if (!VIEWS.includes(view)) view = 'today';
+  if (LEARN_VIEWS.has(view)) lastLearnView = view;
 
   // Sınav sürüyorsa kazayla çıkmayı engelle
   if (currentView === 'exam' && view !== 'exam' && exam.active()) {
@@ -126,9 +130,21 @@ function show(view, push = true) {
       (view === 'practice' && practice.hasSession()) || (view === 'akim' && akim.hasSession()));
   }
   VIEWS.forEach(v => $('#view-' + v)?.classList.toggle('on', v === view));
-  $$('.nav button').forEach(b => b.setAttribute('aria-current', String(b.dataset.view === view)));
-  // "Soru" sekmesi yalnız açık set varken (ya da o ekrandayken) görünür. Boşken
-  // gösterdiği ekran "Açık bir seans yok" idi; 8 sekmelik çubuğu 7'ye indirir.
+  const navKey = LEARN_VIEWS.has(view) ? 'ogren' : view;
+  $$('.nav button').forEach(b => b.setAttribute('aria-current', String(b.dataset.view === navKey)));
+
+  // Öğren üst alt-sekme çubuğu (yalnız Sınav kartları / Konular / Vaka Pratiği içinde görünür)
+  const ogrenBar = $('#ogren-bar');
+  if (ogrenBar) {
+    ogrenBar.hidden = !LEARN_VIEWS.has(view);
+    ogrenBar.querySelectorAll('button[data-view]').forEach(b => {
+      const on = b.dataset.view === view;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+  }
+
+  // "Soru" sekmesi yalnız açık set varken (ya da o ekrandayken) görünür.
   const soruBtn = $('.nav button[data-view="practice"]');
   if (soruBtn) soruBtn.hidden = !(view === 'practice' || practice.hasSession());
 
@@ -496,6 +512,7 @@ document.addEventListener('click', async e => {
 
     /* --- sınav --- */
     case 'exam-start-smart': exam.startSmart(); break;
+    case 'exam-start-mini':  exam.startMini(); break;
     case 'exam-start-ai': exam.startAi(); break;
     case 'exam-start-real': exam.startReal(el.dataset.source); break;
     case 'exam-start-deneme':

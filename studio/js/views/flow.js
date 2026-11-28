@@ -155,11 +155,11 @@ function menuHTML() {
 }
 
 /* ---------- sınavda en çok sorulanlar ----------
-   Dört sınavın 460 sorusu elle konulara ayrıldı (sinav-konulari.js). Kart
+   Beş sınavın 580 sorusu elle konulara ayrıldı (sinav-konulari.js). Kart
    sayıyı, kaç sınavda geldiğini ve kaçını çözdüğünü gösterir; "Çöz" yalnız o
    konunun sınav sorularını açar, görmediklerin önce gelir. */
 
-const SINAVLAR = ['2024_09', '2025_05', '2025_09', '2026_04'];
+const SINAVLAR = ['2024_09', '2025_05', '2025_09', '2026_04', '2026_09'];
 const tamId = k => 'hmgs_' + k;
 
 export function sinavSorulari(i) {
@@ -204,7 +204,7 @@ function sinavHTML() {
 
   const s = SUBJECTS.find(x => x.id === cur.subjectId);
   return `
-    <p class="fl-eyebrow">Dört sınav · 460 soru</p>
+    <p class="fl-eyebrow">Beş sınav · 580 soru</p>
     <h2>Sınavda en çok sorulanlar</h2>
     <div class="sk-filtre" role="tablist">
       <button role="tab" class="${tum ? 'on' : ''}" aria-selected="${tum}" data-fl="sinav-tum" data-v="1">Bütün dersler</button>

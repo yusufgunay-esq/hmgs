@@ -4,7 +4,7 @@
    Bu dosya HMGS projesinin tescilli kaynak kodudur. İzinsiz kopyalama, türetme
    veya yeniden yayınlama yasaktır. Lisans: depo kökündeki LICENSE dosyası. */
 
-const VERSION = 'hmgs-v86';
+const VERSION = 'hmgs-v88';
 const SHELL = VERSION + '-shell';
 
 // Uygulamanın kendi dosyaları + dışarıdan gelen görünüm dosyaları + Stüdyo kabuğu.
@@ -44,7 +44,6 @@ const PRECACHE = [
   './studio/js/ritim.js',
   './studio/js/kitap.js',
   './studio/js/kitaplar.js',
-  './studio/js/tuyolar.js',
   './studio/js/notlar-data.js',
   './studio/js/hap-data.js',
   './studio/js/not-eslesme.js',

@@ -681,7 +681,17 @@ export function pastExamList() {
   });
   return [...bySource.entries()]
     .map(([id, count]) => ({ id, label: arsivLabel(id), count }))
-    .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+    .sort((a, b) => sinavSirasi(a.id) - sinavSirasi(b.id) || a.id.localeCompare(b.id));
+}
+
+/** Kaynak kimliğinden takvim sırası: hmgs_2026_nisan → 202604. Ay adı alfabetik sıralanınca
+ *  Eylül 2026 Nisan 2026'nın önüne düşüyordu. */
+const AY = { ocak: 1, subat: 2, mart: 3, nisan: 4, mayis: 5, haziran: 6, temmuz: 7, agustos: 8, eylul: 9, ekim: 10, kasim: 11, aralik: 12 };
+function sinavSirasi(id) {
+  const m = String(id).match(/(\d{4})_([a-z]+|\d{1,2})/i);
+  if (!m) return 0;
+  const ay = /^\d+$/.test(m[2]) ? Number(m[2]) : (AY[m[2].toLowerCase()] || 0);
+  return Number(m[1]) * 100 + ay;
 }
 
 /** Deneme seti — deneme kaynaklı sorular, deneme numarasına göre. */
