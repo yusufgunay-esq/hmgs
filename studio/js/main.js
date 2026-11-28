@@ -371,6 +371,8 @@ document.addEventListener('click', async e => {
     case 'practice-arm':  practice.arm(el.dataset.key); break;
     case 'practice-conf': practice.commit(el.dataset.conf); break;
     case 'practice-park': practice.park(); break;
+    case 'practice-hint': practice.stepHint(); break;
+    case 'practice-hint-close': practice.closeHint(); break;
     case 'practice-soft-break': practice.takeSoftBreak(); break;
     case 'start-spark':   if (practice.startSpark(5)) show('practice'); break;
     case 'pick':         practice.pick(el.dataset.key); break;
@@ -403,6 +405,8 @@ document.addEventListener('click', async e => {
     case 'akim-break':         akim.takeBreak(); break;
     case 'akim-soft-break':    akim.takeSoftBreak(); break;
     case 'akim-park':          akim.park(); break;
+    case 'akim-hint':          akim.stepHint(); break;
+    case 'akim-hint-close':    akim.closeHint(); break;
     case 'akim-dontknow':      akim.dontKnow(); break;
     case 'akim-next':          akim.next(); break;
     case 'akim-toggle-attention': akim.toggleAttention(); break;
@@ -643,6 +647,7 @@ document.addEventListener('keydown', e => {
       else if (k === 'M') { practice.nextLogic(); e.preventDefault(); }
       else if (k === 'D') { toggleExplanationDOM('#view-practice'); e.preventDefault(); }
     } else {
+      if (k === 'H') { practice.stepHint(); e.preventDefault(); return; }
       if (k === 'P') { practice.park(); e.preventDefault(); return; }
       if (adhdSettings().focusRail && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
         if (stepFocusSentence(e.key === 'ArrowDown' ? 1 : -1, '#view-practice')) { e.preventDefault(); return; }
@@ -685,6 +690,7 @@ document.addEventListener('keydown', e => {
         e.preventDefault();
         return;
       }
+      if (k === 'H') { akim.stepHint(); e.preventDefault(); return; }
       if (k === 'P') { akim.park(); e.preventDefault(); return; }
       if (e.shiftKey && ['A', 'B', 'C', 'D', 'E'].includes(k)) {
         akim.eliminateOption(k);
