@@ -64,27 +64,29 @@ export function render() {
       ${exams.length ? examHistory(exams) : `<div class="card"><p class="hint">Henüz deneme çözülmedi. Net tahmini yalnızca tam denemeyle yapılabilir.</p>
         <div class="btn-row" style="margin-top:1rem"><button class="btn btn-s" data-act="go-exam">Denemeye git</button></div></div>`}
 
-      <div class="section-label">Ders kırılımı</div>
-      <div class="card" style="padding:0.5rem 1rem">
-        <table class="tbl">
-          <thead><tr><th>Ders</th><th class="num">Sınav</th><th class="num">Havuz</th><th class="num">Çözüm</th><th class="num">Başarı</th><th class="num">Medyan</th><th>Durum</th></tr></thead>
-          <tbody>
-            ${allSubjectMastery().sort((a, b) => b.examQ - a.examQ).map(s => {
-              const m = s.mastery;
-              const lab = MASTERY_LABEL[m.state];
-              return `<tr>
-                <td>${esc(s.name)}</td>
-                <td class="num">${s.examQ}</td>
-                <td class="num" style="${s.pool === 0 ? 'color:var(--no);font-weight:700' : ''}">${s.pool}</td>
-                <td class="num">${m.n || '–'}</td>
-                <td class="num">${m.n ? '%' + Math.round(m.acc * 100) : '–'}</td>
-                <td class="num">${m.medianSec ? Math.round(m.medianSec) + ' sn' : '–'}</td>
-                <td><span class="chip ${lab.chip}">${lab.txt}</span></td>
-              </tr>`;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>
+      <details class="bakim prog-subjects-fold">
+        <summary><span class="section-label" style="margin:0">Ders kırılımı (${allSubjectMastery().length} ders)</span></summary>
+        <div class="card" style="padding:0.5rem 1rem">
+          <table class="tbl">
+            <thead><tr><th>Ders</th><th class="num">Sınav</th><th class="num">Havuz</th><th class="num">Çözüm</th><th class="num">Başarı</th><th class="num">Medyan</th><th>Durum</th></tr></thead>
+            <tbody>
+              ${allSubjectMastery().sort((a, b) => b.examQ - a.examQ).map(s => {
+                const m = s.mastery;
+                const lab = MASTERY_LABEL[m.state];
+                return `<tr>
+                  <td>${esc(s.name)}</td>
+                  <td class="num">${s.examQ}</td>
+                  <td class="num" style="${s.pool === 0 ? 'color:var(--no);font-weight:700' : ''}">${s.pool}</td>
+                  <td class="num">${m.n || '–'}</td>
+                  <td class="num">${m.n ? '%' + Math.round(m.acc * 100) : '–'}</td>
+                  <td class="num">${m.medianSec ? Math.round(m.medianSec) + ' sn' : '–'}</td>
+                  <td><span class="chip ${lab.chip}">${lab.txt}</span></td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </details>
 
       <div class="section-label" title="Yanlış soru birkaç soru sonra yeniden gelir. Doğru bildiğin soru günler sonra bir kez yoklanır; her hatırlayışta ara uzar. Ara sınav gününü geçince soru sınava hazırdır.">Tekrar durumu</div>
       <div class="card">
@@ -125,9 +127,9 @@ export function render() {
 
       <div class="section-label">Veri</div>
       <div class="card">
-        <p class="hint" style="margin-bottom:1rem">Ham cevap günlüğünü dışa aktarabilirsin — AI koçun okuyacağı dosya budur.</p>
+        <p class="hint" style="margin-bottom:1rem">Tüm cevap geçmişini yedek dosya olarak indirebilirsin.</p>
         <div class="btn-row">
-          <button class="btn btn-2 btn-s" data-act="export">Telemetriyi indir (JSON)</button>
+          <button class="btn btn-2 btn-s" data-act="export">Çalışma verisini indir</button>
           <button class="btn btn-2 btn-s" data-act="reset-all" style="color:var(--no)">Tüm verimi sıfırla</button>
         </div>
       </div>
@@ -146,15 +148,16 @@ function diagnosisBlock() {
   const worst = worstExamSubjects(6);
   const sig = answerQualitySignals();
   const fastWrong = sig && sig.n >= 20 && sig.fastWrongRate >= 0.15;
+  const passMark = gap.passMark || PASS_CORRECT;
 
   return `
-    <div class="section-label">Deneme teşhisi (canlı · ham veriden)</div>
+    <div class="section-label">Son deneme teşhisi</div>
     <div class="card" style="margin-bottom:1.5rem">
       <div style="display:flex;gap:1.5rem;flex-wrap:wrap;align-items:baseline">
         <div>
-          <div style="font-size:0.8rem;color:var(--ink-3)">Son deneme</div>
+          <div style="font-size:0.8rem;color:var(--ink-3)">${gap.mini ? `Son mini deneme · ${gap.total} soru` : 'Son deneme'}</div>
           <div style="font-size:1.4rem;font-weight:700;color:${gap.gap > 0 ? 'var(--no)' : 'var(--ok)'}">${gap.net} net</div>
-          <div class="hint" style="margin:0">${gap.gap > 0 ? `baraj ${PASS_CORRECT} net için <b>${gap.gap} net açık</b>` : 'baraj üstünde'}</div>
+          <div class="hint" style="margin:0">${gap.gap > 0 ? `baraj ${passMark} net için <b>${gap.gap} net açık</b>` : 'baraj üstünde'}</div>
         </div>
         <div>
           <div style="font-size:0.8rem;color:var(--ink-3)">Tempo</div>
@@ -163,8 +166,8 @@ function diagnosisBlock() {
         </div>
         <div>
           <div style="font-size:0.8rem;color:var(--ink-3)">Hızlı + yanlış</div>
-          <div style="font-size:1.4rem;font-weight:700;color:${fastWrong ? 'var(--warn)' : 'var(--ok)'}">${sig.n ? Math.round(sig.fastWrongRate * 100) : '–'}<span style="font-size:0.9rem"> %</span></div>
-          <div class="hint" style="margin:0">${fastWrong ? 'okumadan tahmin sinyali' : 'okuma disiplini iyi'}</div>
+          <div style="font-size:1.4rem;font-weight:700;color:${sig.n < 20 ? 'var(--ink-3)' : fastWrong ? 'var(--warn)' : 'var(--ok)'}">${sig.n >= 20 ? Math.round(sig.fastWrongRate * 100) : '–'}${sig.n >= 20 ? '<span style="font-size:0.9rem"> %</span>' : ''}</div>
+          <div class="hint" style="margin:0">${sig.n < 20 ? '20 soruda ölçülür' : fastWrong ? 'okumadan tahmin sinyali' : 'okuma disiplini iyi'}</div>
         </div>
       </div>
 
@@ -172,26 +175,30 @@ function diagnosisBlock() {
         <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border)">
           <div style="font-size:0.85rem;font-weight:600;color:var(--ink-2);margin-bottom:0.6rem">En çok net sızdıran dersler</div>
           ${worst.map(x => `
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;padding:0.35rem 0">
+            <div class="prog-leak-row">
               <div style="min-width:0">
                 <span style="font-size:0.9rem;font-weight:600">${esc(x.name)}</span>
                 <span class="hint" style="margin-left:0.5rem">sınavda ${x.examQ} · isabet %${Math.round(x.acc * 100)}${x.blank ? ` · ${x.blank} boş` : ''}</span>
               </div>
-              <span class="chip red" style="flex-shrink:0">−${Math.round(x.leak * 10) / 10} net</span>
+              <div class="prog-leak-right">
+                <span class="chip red" style="flex-shrink:0">−${Math.round(x.leak * 10) / 10} net</span>
+                <button class="btn btn-2 btn-s prog-fix-btn" data-act="akim-ders-start" data-subject="${esc(x.id)}">Çalış</button>
+              </div>
             </div>`).join('')}
         </div>` : ''}
     </div>`;
 }
 
 function examHistory(exams) {
-  const best = Math.max(...exams.map(e => e.net));
-  const maxNet = Math.max(best, PASS_CORRECT, 1);
+  const bestPts = Math.max(...exams.map(e => Number(e.points) || 0));
+  const maxPts = Math.max(bestPts, 100);
   return `<div class="card">
     <div style="display:flex;align-items:flex-end;gap:0.5rem;height:9rem;padding:0.5rem 0 0;border-bottom:1px solid var(--line);margin-bottom:0.85rem;position:relative">
-      <div style="position:absolute;left:0;right:0;bottom:${(PASS_CORRECT / maxNet) * 100}%;border-top:1px dashed var(--no);opacity:0.5"></div>
+      <div style="position:absolute;left:0;right:0;bottom:${(70 / maxPts) * 100}%;border-top:1px dashed var(--no);opacity:0.5"></div>
       ${exams.map(e => {
-        const h = Math.max(3, (e.net / maxNet) * 100);
-        return `<div title="${esc(new Date(e.at).toLocaleDateString('tr-TR'))} · ${esc(e.label || 'Deneme')} · ${e.net} net (İncelemek için tıkla)"
+        const pts = Number(e.points) || 0;
+        const h = Math.max(4, (pts / maxPts) * 100);
+        return `<div title="${esc(new Date(e.at).toLocaleDateString('tr-TR'))} · ${esc(e.label || 'Deneme')} · ${e.net} net (${pts} puan) — İncelemek için tıkla"
           data-act="exam-open-review" data-exam-id="${esc(e.id)}"
           style="flex:1;min-width:1.1rem;max-width:3.5rem;height:${h}%;border-radius:5px 5px 0 0;
           background:${e.pass ? 'var(--ok)' : 'var(--accent)'};position:relative;cursor:pointer">
@@ -199,7 +206,7 @@ function examHistory(exams) {
         </div>`;
       }).join('')}
     </div>
-    <p class="hint" style="margin-bottom:1rem">Kesikli çizgi: ${PASS_CORRECT} net barajı. En iyi: ${best} net. Sütunlara veya butonlara tıklayarak deneme çözümlerine gidebilirsiniz.</p>
+    <p class="hint" style="margin-bottom:1rem">Kesikli çizgi: 70 puan barajı. En iyi: ${bestPts} puan. Sütunlara tıklayarak çözümlere gidebilirsin.</p>
     <table class="tbl">
       <thead><tr><th>Tarih</th><th>Sınav</th><th class="num">Net</th><th class="num">Puan</th><th class="num">Boş</th><th class="num">Süre</th><th style="text-align:right">İşlem</th></tr></thead>
       <tbody>
