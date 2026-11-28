@@ -18,7 +18,6 @@ import { premiseHTML, optionRowHTML, toggleOption, togglePremise } from '../elim
 import { kuralButtonHTML } from '../kural.js';
 import { buildHints, hintPanelHTML, applyHintEliminations } from '../ipucu.js';
 import { pushStudioQueueToDrive, getActiveToken, setActiveToken, requestSilentToken } from '../vault-client.js';
-import { tuyoSec, kurtarmaRadariHTML } from '../tuyolar.js';
 import {
   adhdSettings, negativeBannerHTML, enhanceAskHTML, impulseWarning,
   progressiveExplanationHTML, buildSparkSet, parkInQueue, showReentry, noiseButtonHTML
@@ -636,10 +635,6 @@ function paintResult(q, chosen, row, sched, ms) {
         ? `<button class="btn btn-2 btn-s" data-act="ask-gemini" title="Doğru şıkkı, diğer şıkların tuzağını ve uygulama açıklamasını sağlama istemi olarak kopyalar (G)">Sağlamasını Yap <span class="kbd">G</span></button>`
         : `<button class="btn btn-2 btn-s" data-act="ask-gemini" title="Seçtiğin şık, doğru şık ve uygulama açıklaması analiz istemi olarak kopyalanır (G)">Yanlışı Analiz Et <span class="kbd">G</span></button>`;
 
-    // Çıkmış Sınav Radarı ve Kurtarma Tüyosu (4 resmî sınav / 460 soru verisi)
-    // Yanlış veya boş cevapta adaya dersin istatistiki sapmasını ve kök tüyosunu gösterir.
-    const radarHTML = kurtarmaRadariHTML({ q, chosen, ok: row.ok, sec, isReview: false, isMarked: false });
-
     fb.innerHTML = `
       <div class="feedback ${row.ok ? 'ok' : 'no'}">
         <div class="fb-head">
@@ -658,7 +653,6 @@ function paintResult(q, chosen, row, sched, ms) {
         </div>
         <div class="fb-body">
           ${explanationHTML(q, chosen)}
-          ${radarHTML}
           ${(q.legalBasis || cleanSource) ? `
           <div class="fb-meta-strip">
             ${q.legalBasis ? `<div class="fb-meta-item"><span class="fb-meta-label">Mevzuat</span><span class="fb-meta-val">${esc(q.legalBasis)}</span></div>` : ''}
