@@ -4,7 +4,7 @@
    Bu dosya HMGS projesinin tescilli kaynak kodudur. İzinsiz kopyalama, türetme
    veya yeniden yayınlama yasaktır. Lisans: depo kökündeki LICENSE dosyası. */
 
-const VERSION = 'hmgs-v94';
+const VERSION = 'hmgs-v95';
 const SHELL = VERSION + '-shell';
 
 // Uygulamanın kendi dosyaları + dışarıdan gelen görünüm dosyaları + Stüdyo kabuğu.
@@ -30,6 +30,7 @@ const PRECACHE = [
   './studio/js/labels.js',
   './studio/js/engine.js',
   './studio/js/elim.js',
+  './studio/js/ipucu.js',
   './studio/js/store.js',
   './studio/js/seans.js',
   './studio/js/ui.js',
