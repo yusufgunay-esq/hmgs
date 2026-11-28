@@ -56,10 +56,10 @@
   <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon.png">
   <link rel="shortcut icon" href="icons/favicon.ico">
 
-  <link rel="stylesheet" href="studio/css/studio.css?v=20261128_ipucu">
+  <link rel="stylesheet" href="studio/css/studio.css?v=20261128_v6">
   <!-- Mobil katman: studio.css'ten SONRA gelmeli, tüm kuralları @media içinde -->
-  <link rel="stylesheet" href="studio/css/studio-mobile.css?v=20261128_ipucu">
-  <link rel="stylesheet" href="studio/css/notlar.css?v=20260926_3">
+  <link rel="stylesheet" href="studio/css/studio-mobile.css?v=20261128_v6">
+  <link rel="stylesheet" href="studio/css/notlar.css?v=20261128_v6">
   <!-- Google Identity Services (Drive Vault Eşitleme) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -69,16 +69,12 @@
     <div class="brand">HMGS <span>Stüdyo</span></div>
     <nav class="nav">
       <button data-view="today"    aria-current="true">Bugün</button>
-      <button data-view="flow"     aria-current="false">Konular</button>
-      <button data-view="notlar"   aria-current="false">Notlar</button>
       <button data-view="akim"     aria-current="false">Akış</button>
-      <button data-view="practice" aria-current="false" hidden>Soru</button>
-      <button data-view="pratik"   aria-current="false">Pratik</button>
+      <button data-view="ogren"    aria-current="false">Öğren</button>
       <button data-view="exam"     aria-current="false">Deneme</button>
       <button data-view="progress" aria-current="false">İlerleme</button>
+      <button data-view="practice" aria-current="false" hidden>Soru</button>
     </nav>
-    <a href="cikmis.html" class="nav-portal-badge emerald" title="240 Arşiv Sorusu & Detaylı Odak Röntgeni">Arşiv Röntgeni</a>
-    <a href="portal.html" class="nav-portal-badge indigo" title="HMGS Portala Dön">Portal</a>
     <span class="countdown" id="countdown">Sınava <b>–</b></span>
 
     <div class="topbar-actions">
@@ -88,7 +84,7 @@
            telefon/tarayıcı eski (önbellekteki) kopyada takılı kalıyordu.
            Bu buton her zaman görünür; tıklanınca Drive'daki en güncel
            kasayı indirip anında uygular. -->
-      <button class="icon-btn" id="btnSyncVault" data-act="sync-vault-quiet" title="Kütüphaneyi Drive'dan Yeniden Eşitle (yeni soru eklediysen kullan)" aria-label="Kütüphaneyi yenile">
+      <button class="icon-btn" id="btnSyncVault" data-act="sync-vault-quiet" title="Kütüphaneyi Buluttan Yeniden Eşitle" aria-label="Kütüphaneyi yenile">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 2v6h-6"></path>
           <path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path>
@@ -108,6 +104,15 @@
   </header>
 
   <main>
+    <div class="ogren-bar" id="ogren-bar" hidden>
+      <div class="wrap">
+        <div class="ogren-bar-inner" role="tablist" aria-label="Öğrenme alanları">
+          <button type="button" class="ogren-tab" role="tab" data-view="notlar" aria-selected="false">Sınav kartları</button>
+          <button type="button" class="ogren-tab" role="tab" data-view="flow"   aria-selected="false">Konular</button>
+          <button type="button" class="ogren-tab" role="tab" data-view="pratik" aria-selected="false">Vaka Pratiği</button>
+        </div>
+      </div>
+    </div>
     <section id="view-today"    class="view on"></section>
     <section id="view-odevler"  class="view"></section>
     <section id="view-flow"     class="view"></section>
@@ -132,7 +137,7 @@
   <script src="js/visual-engines-v3.js?v=20260926_8"></script>
 
   <!-- Uygulama: ES modülleri (Vault & IndexedDB Destekli) -->
-  <script type="module" src="studio/js/main.js?v=20261128_ipucu"></script>
+  <script type="module" src="studio/js/main.js?v=20261128_v6"></script>
 
   <!-- Servis çalışanı: yalnız güvenli bağlamda (https / localhost) kayıt olur. -->
   <script>
