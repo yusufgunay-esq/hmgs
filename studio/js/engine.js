@@ -15,6 +15,15 @@
 
 import { state, TARGET_SEC, PASS_CORRECT, daysLeft, answersToday, lastExam, lastAnyExam, todayKey, EXAM_DATE } from './store.js';
 import { SUBJECTS, questionsOf, questionById, topicsOf, topicById, questionsOfTopic, shuffle, tierOf, TIER_REAL, TIER_DENEME, TIER_AI, TIER_ADV, aiModelRank } from './data.js';
+import { fsrsNext, fsrsR, fsrsInitD } from './fsrs.js';
+
+/* MEMORY MODEL SWITCH. 'v4' = hand-tuned exponential model below.
+   'fsrs' = FSRS-6 (fsrs.js, default weights): power forgetting curve,
+   stability + difficulty per question, grade from the bet
+   (wrong 1 · Mantıkla/İpucuyla 2 · Sanırım 3 · Eminim 4). Learning step,
+   exam horizon, review ordering and the T4 policy are the same in both.
+   Measured in studio/test/srs/sim/sim.mjs before switching. */
+export const SRS_MODEL = 'fsrs';
 
 /* ==========================================================================
    1. SRS — SINAV GÜNÜNE KADAR HATIRLATAN TEKRAR (v4, 23 Kasım 2026)
@@ -121,6 +130,7 @@ function isHmgs(qId) {
 /** t gün sonra hatırlama olasılığı (kararlılık stab gün). */
 export function retrievability(stab, elapsedDays) {
   if (!(stab > 0)) return 0;
+  if (SRS_MODEL === 'fsrs') return fsrsR(stab, elapsedDays);
   return Math.pow(SRS_TARGET_R, Math.max(0, elapsedDays) / stab);
 }
 
@@ -138,7 +148,9 @@ export function srsKalibrasyon(S = state()) {
   const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
   const tahmin = clamp(p / n, 0.05, 0.98);
   const gercek = clamp((ok + tahmin * SRS_CAL_PRIOR) / (n + SRS_CAL_PRIOR), 0.05, 0.98);
-  const carpan = clamp(Math.sqrt(Math.log(tahmin) / Math.log(gercek)), SRS_CAL_MIN, SRS_CAL_MAX);
+  // FSRS: weights carry the calibration; the exponential correction does not apply.
+  const carpan = SRS_MODEL === 'fsrs' ? 1
+    : clamp(Math.sqrt(Math.log(tahmin) / Math.log(gercek)), SRS_CAL_MIN, SRS_CAL_MAX);
   return { n, ok, tahmin, gercek: ok / n, carpan: Math.round(carpan * 100) / 100 };
 }
 
@@ -212,7 +224,15 @@ function toV4(cur, qId) {
  */
 function planla(cur, stab, now) {
   cur.stab = r1(Math.min(SRS_S_MAX, Math.max(1, stab)));
-  const gun = Math.max(1, Math.round(cur.stab * srsKalibrasyon().carpan));
+  return planlaGun(cur, Math.max(1, Math.round(cur.stab * srsKalibrasyon().carpan)), now);
+}
+
+/** FSRS: stability is stored unrounded; at 90 % target the interval is S itself. */
+function planlaFsrs(cur, now) {
+  return planlaGun(cur, Math.max(1, Math.round(Math.min(SRS_S_MAX, cur.stab))), now);
+}
+
+function planlaGun(cur, gun, now) {
   delete cur.dueN;
   cur.dueAt = null;
   if (gun >= daysLeft()) {
@@ -260,6 +280,18 @@ export function scheduleAfterAnswer(qId, ok, logicGuess = false, opts = {}) {
   delete cur.spot;
   delete cur.hazir;
   let res;
+  // FSRS: every HMGS answer updates the memory state first; the branches
+  // below then only decide learning step vs. dated review.
+  const fs = SRS_MODEL === 'fsrs' && hmgs;
+  if (fs) {
+    const g = !ok ? 1 : logicGuess ? 2 : conf === 'sure' ? 4 : 3;
+    const st = cur.stab != null
+      ? { s: cur.stab, d: cur.fsD ?? fsrsInitD((cur.lapses || 0) > 0 ? 1 : 3) }
+      : null;
+    const nx = fsrsNext(st, gecen, g);
+    cur.stab = Math.round(nx.s * 1000) / 1000;
+    cur.fsD = Math.round(nx.d * 1000) / 1000;
+  }
 
   if (!hmgs) {
     // ---- İleri havuz (v3 ile aynı) ----
@@ -283,7 +315,7 @@ export function scheduleAfterAnswer(qId, ok, logicGuess = false, opts = {}) {
   } else if (!solid) {
     // ---- Yanlış, boş ya da mantıkla: öğrenme adımı ----
     if (!ok) cur.lapses = (cur.lapses || 0) + 1;
-    if (cur.stab != null) cur.stab = r1(Math.max(1, cur.stab * (ok ? SRS_LOGIC_KEEP : SRS_LAPSE_KEEP)));
+    if (!fs && cur.stab != null) cur.stab = r1(Math.max(1, cur.stab * (ok ? SRS_LOGIC_KEEP : SRS_LAPSE_KEEP)));
     cur.box = 0;
     delete cur.dueD;
     cur.dueAt = null;
@@ -293,21 +325,22 @@ export function scheduleAfterAnswer(qId, ok, logicGuess = false, opts = {}) {
       : { box: 0, kind: 'tekrar', note: 'Doğru, ama kuralla değil: birkaç soru sonra yeniden gelecek.' };
   } else if (relearning) {
     // ---- Yanlıştan sonra doğru: kısa ilk yoklama ----
-    const p = planla(cur, Math.max(SRS_S_RELEARN, cur.stab || 0), now);
+    const p = fs ? planlaFsrs(cur, now) : planla(cur, Math.max(SRS_S_RELEARN, cur.stab || 0), now);
     cur.box = p.hazir ? BITTI : 1;
     res = { box: cur.box, kind: 'mezun', gun: p.gun, hazir: p.hazir,
       note: p.hazir ? 'Tekrarında doğru: sınava kadar kalıcı.' : `Tekrarında doğru. ${p.gun} gün sonra bir kez daha sorulacak.` };
   } else if (yoklama) {
     // ---- Aralıklı yoklamada doğru ----
     const taban = Math.max(cur.stab, SRS_ELAPSED_W * gecen);
-    const p = planla(cur, taban * kolaylik(cur) * (conf === 'sure' ? SRS_SURE_BONUS : 1), now);
+    const p = fs ? planlaFsrs(cur, now)
+      : planla(cur, taban * kolaylik(cur) * (conf === 'sure' ? SRS_SURE_BONUS : 1), now);
     cur.box = p.hazir ? BITTI : Math.min(4, (cur.box || 1) + 1);
     const g = Math.round(gecen);
     res = { box: cur.box, kind: 'hatirladi', gun: p.gun, hazir: p.hazir, gecen: g,
       note: p.hazir ? `${g} gün sonra da hatırladın: sınava kadar kalıcı.` : `${g} gün sonra da hatırladın. Sıradaki: ${p.gun} gün sonra.` };
   } else {
     // ---- İlk görüşte doğru ----
-    const p = planla(cur, conf === 'sure' ? SRS_S_SURE : SRS_S_GOOD, now);
+    const p = fs ? planlaFsrs(cur, now) : planla(cur, conf === 'sure' ? SRS_S_SURE : SRS_S_GOOD, now);
     cur.box = p.hazir ? BITTI : 1;
     res = { box: cur.box, kind: 'ilk', gun: p.gun, hazir: p.hazir,
       note: p.hazir ? 'Doğru: sınava kadar kalıcı.' : `Doğru. ${p.gun} gün sonra bir kez yoklanacak.` };
