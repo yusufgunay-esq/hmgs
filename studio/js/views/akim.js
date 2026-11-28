@@ -2,38 +2,40 @@
    بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
    رَبِّ يَسِّرْ وَلَا تُعَسِّرْ رَبِّ تَمِّمْ بِالْخَيْرِ
    ==========================================================================
-   views/akim.js — AKIŞ MODU: SONU OLMAYAN SORU AKIŞI
+   views/akim.js — AKIŞ MODU: BİLİMSEL SORU AKIŞI VE ARDIŞIK YENİDEN ÖĞRENME
    ----------------------------------------------------------------------
-   practice.js'ten farkı: seans özeti ekranı YOK. Tek soru → cevap → anında
-   sonraki soru. Yanlıştan sonra aynı kuraldan bir kardeş soru kısa gecikmeyle
-   geri gelir (engine.flowReinforce). Kuyruk azalınca karma motorundan yeniden
-   doldurulur (engine.flowFeed). Çıkışta TEK kapanış ekranı.
-
-   DOM/CSS practice.js ile ORTAKTIR (.q-screen, .q-shell, .feedback …); bu
-   dosya aynı görsel dili kullanır, ayrı bir tasarım dili açmaz. Elim, Gemini
-   istemi ve Takip kuyruğu mantığı da aynı modüllerden gelir — kopya yok,
-   kaynak tektir.
-
-   20 Eylül 2026 — AKIŞ YENİDEN KURULDU (kullanıcı: "dopamin; seri yok,
-   pop-up yok, patlama yok; bırakmak istemeyeyim"). Üç değişiklik:
-   1. BAHİS: şık seç → Eminim / Sanırım / Mantıkla. Ödül tahmin hatası.
-      (En alt düzey eski "Mantık" rozetinin yerine geçti; rozet kaldırıldı.)
-   2. HARİTA: 650 HMGS karesi, yanan kare sönmez (engine.hmgsMap).
-   3. SÜRTÜNME: doğruluğu yargılayan akış ölçeri, düşük isabette zorla
-      açılan mola perdesi ve kırmızıya dönen saat kaldırıldı; yerine 10
-      soruluk tur noktaları ve ince, nötr bir zaman çizgisi geldi.
+   Öğrenme bilimi temeli:
+   1. ÖRTÜK HATIRLAMA (Roediger & Karpicke 2006; Marsh & Bjork; Little & Bjork 2015):
+      İsteğe bağlı "Önce düşün (R)" kipinde şıklar gizli başlar; öğrenci önce
+      kuralı zihninde kurar, Boşluk ile şıkları açıp rekabetçi çeldiricileri eler.
+   2. TAHMİN HATASI VE HİPERDÜZELTME (Butterfield & Metcalfe 2001; Pine 2018):
+      Şık seç -> Eminim / Sanırım / Mantıkla. Emin yapılan yanlışta dikkat
+      penceresi dışsal yük (182 karelik ızgara, zorunlu radar duvarı) olmadan
+      doğrudan kuralın özüne odaklanır.
+   3. ARDIŞIK YENİDEN ÖĞRENME (Rawson & Dunlosky 2013, 2022; Cepeda 2008):
+      - Oturum içi vade enjeksiyonu: yanlış/mantıkla yapılan sorunun vadesi
+        (dueN) dolduğunda kuyruk bitmesini beklemeden sıranın önüne çekilir.
+      - Oturum sonu ölçüt pekiştirme: kapanışta çözülmemiş yanlışlar tek tıkla
+        "kilitle" turuna alınır; her biri sağlam çözülene kadar döner.
+   4. HARMANLAMA KORUMASI (Brunmair & Richter 2019; Rohrer 2019):
+      Cevaptan önce ders/konu/madde bilgisi SIZDIRILMAZ; öğrenci önce hangi
+      hukuk kuralının uygulanacağını kendisi ayırt eder.
+   5. BİLİŞSEL YÜK VE MİNİMALİZM (Sweller CLT; 23 Kasım 2026):
+      Zincir yok, geçmiş gün yok, pop-up yok. İki kademeli geri bildirim:
+      üstte hüküm + kuralın özü + ince 1 satır harita barı, altta sakin ikincil
+      eylemler ve tek ana "Devam" düğmesi.
    ========================================================================== */
 /* © 2026 Yusuf GÜNAY — Tüm Hakları Saklıdır / All Rights Reserved.
    Bu dosya HMGS projesinin tescilli kaynak kodudur. İzinsiz kopyalama, türetme
    veya yeniden yayınlama yasaktır. Lisans: depo kökündeki LICENSE dosyası. */
 
 import { esc, rich, richBlock, splitStem, fmtSec, stripEmoji, $, toast } from '../ui.js';
-import { subjectName, topicById, tierOf, TIER_ADV } from '../data.js';
+import { subjectName, topicById, questionById, tierOf, TIER_ADV } from '../data.js';
 import { recordAnswer, markLastAnswerAttention, save, saveSession, state, TARGET_SEC } from '../store.js';
 import * as seans from '../seans.js';
 import {
   scheduleAfterAnswer, flowFeed, flowFeedDers, dersDurumu, flowReinforce, flowMilestone, hmgsCoverage,
-  hmgsMap, hmgsMapRow, tileState, answersSincePrev, calibration, CONF,
+  hmgsMap, hmgsMapRow, tileState, answersSincePrev, calibration, CONF, dueQuestions, SRS_LEECH,
   FLOW_REFILL_AT, FLOW_REINFORCE_DELAY, FLOW_BATCH
 } from '../engine.js';
 import { premiseHTML, optionRowHTML, toggleOption, togglePremise } from '../elim.js';
@@ -42,7 +44,8 @@ import { kurtarmaRadariHTML } from '../tuyolar.js';
 import { buildGeminiPrompt, queueSessionForTakip, pushSessionToDriveDirectly, pushToLocalServer } from './practice.js';
 import {
   adhdSettings, updateAdhdSettings, negativeBannerHTML, enhanceAskHTML,
-  impulseWarning, progressiveExplanationHTML, parkInQueue, showReentry, applyFocusRail, noiseButtonHTML
+  impulseWarning, progressiveExplanationHTML, parkInQueue, showReentry,
+  noiseButtonHTML, recallButtonHTML
 } from '../adhd.js';
 
 let A = null;       // aktif akış seansı
@@ -59,55 +62,78 @@ export function currentQuestion() { return A && A.queue[0] || null; }
 /* ---------- kurulum ---------- */
 
 /**
- * @param {{scope?:string, label?:string}} opts  scope: 'core' | 'all' (buildKarmaSet'e
- *   geçer — practice-all-karma gibi çağrılar ileri/ileri havuz havuzunu da ister).
- *   label: üst şeritte görünen isim — hangi kapıdan girildiğini kullanıcıya söyler
- *   (ör. "HMGS Çekirdek Karma"), akış davranışını değiştirmez, tek kaynak yine karma motoru.
+ * @param {{scope?:string, label?:string, dersler?:string[], hedef?:number, questions?:Array, criterionMode?:boolean, dueOnly?:boolean}} opts
  */
 export function start(opts = {}) {
   const scope = opts.scope || 'core';
-  // Ders filtresi yalnız açıkça verilirse uygulanır (giriş ekranı). Bugün rotası
-  // ve diğer kapılar filtresiz, yani karma akış hiç değişmedi.
   const dersler = Array.isArray(opts.dersler) ? opts.dersler.filter(Boolean) : [];
-  // Oturum boyu edinim-bloğu hafızası: sonu olmayan kuyruk buildKarmaSet'i
-  // her dolumda yeniden çağırır ve motor "cevaplanmış" sayıya bakar — bir
-  // bloğun soruları kuyrukta bekleyip henüz cevaplanmadıysa motor kendi
-  // başına dersi hâlâ "taze" sanır ve ikinci bir blok verir (ölçüldü, 18
-  // Eylül 2026). Bu Set'i biriktirip her çağrıya geri vermek bunu keser.
+  const criterionMode = !!opts.criterionMode;
+  const dueOnly = !!opts.dueOnly;
   const blockedSubjects = new Set();
-  const f = dersler.length
-    ? flowFeedDers(FLOW_BATCH, dersler, scope)
-    : flowFeed(FLOW_BATCH, scope, { blockedSubjects });
-  (f.blockedThisCall || []).forEach(id => blockedSubjects.add(id));
-  // usedIds = şu an KUYRUKTA olan sorular. Eskiden son 50 cevap ve oturumda
-  // cevaplanan her soru da buradaydı; tekrar politikası v3'te (soru sayacı)
-  // yanlış yapılan soru AYNI akışta birkaç soru sonra geri gelmeli, bu küme
-  // onu oturum boyunca engelliyordu. Görülmüş ama vadesi gelmemiş soruyu
-  // motor zaten vermiyor (candidatesOf / dueQuestions / flowReinforce).
+
+  let initialQuestions = [];
+  if (Array.isArray(opts.questions) && opts.questions.length) {
+    initialQuestions = opts.questions.filter(Boolean);
+  } else if (dueOnly) {
+    const filterSet = dersler.length ? new Set(dersler) : null;
+    initialQuestions = dueQuestions()
+      .filter(d => !filterSet || filterSet.has(d.q.subjectId))
+      .map(d => d.q);
+  } else {
+    const f = dersler.length
+      ? flowFeedDers(FLOW_BATCH, dersler, scope)
+      : flowFeed(FLOW_BATCH, scope, { blockedSubjects });
+    (f.blockedThisCall || []).forEach(id => blockedSubjects.add(id));
+    initialQuestions = f.questions || [];
+  }
+
   const seedSeen = new Set();
+  const label = opts.label || (
+    criterionMode ? 'Yanlışları kilitle'
+      : dueOnly ? (dersler.length === 1 ? `Tekrar · ${subjectName(dersler[0])}` : 'Tekrar akışı')
+        : (dersler.length === 1 ? `Akış · ${subjectName(dersler[0])}`
+          : dersler.length ? `Akış · ${dersler.length} ders` : 'Akış')
+  );
 
   A = {
     scope,
     dersler,
-    label: opts.label || (dersler.length === 1 ? `Akış · ${subjectName(dersler[0])}`
-      : dersler.length ? `Akış · ${dersler.length} ders` : 'Akış'),
-    hedef: Number(opts.hedef) || 0,   // Bugün rotasının bu akışa verdiği pay (0 = yok)
+    label,
+    criterionMode,
+    criterionTotal: criterionMode ? initialQuestions.length : 0,
+    dueOnly,
+    hedef: Number(opts.hedef) || 0,
     hedefTamam: false,
-    queue: [],            // sıradaki sorular (baş = şu anki)
-    log: [],              // cevap kayıtları (ham, kapanışta özetlenir)
+    queue: [],
+    log: [],
     answered: false,
+    revealed: !adhdSettings().recallFirst,
     qStart: performance.now(),
     startedAt: performance.now(),
     usedIds: seedSeen,
-    blockedSubjects,      // bkz. yukarısı — oturum boyu edinim-bloğu hafızası
-    milestones: [],       // "kural otomatikleşti" anları
-    armed: null,          // seçilmiş ama bahsi konmamış şık
-    litIds: new Set(),    // bu akışta yanan harita kareleri
-    sealed: new Set(),    // bu akışta tamamen yanan dersler
+    blockedSubjects,
+    sessionMissed: new Set(),  // bu oturumda yanlış/boş/mantıkla yapılanlar
+    milestones: [],
+    armed: null,
+    litIds: new Set(),
+    sealed: new Set(),
     elimUsed: false,
+    elimNudged: false,
     geminiAsked: false,
     geminiAskedPreAnswer: false
   };
+
+  for (const q of initialQuestions) {
+    if (q && q.id && !A.usedIds.has(q.id)) {
+      A.queue.push(q);
+      A.usedIds.add(q.id);
+    }
+  }
+  if (!A.queue.length) {
+    A = null;
+    toast(dueOnly ? 'Vadesi gelmiş tekrar sorusu yok.' : 'Akış için soru bulunamadı.');
+    return false;
+  }
 
   seans.begin({ mode: 'flow', label: A.label });
   seans.onKacis(ms => {
@@ -115,19 +141,27 @@ export function start(opts = {}) {
     else toast(`${Math.round(ms / 1000)} sn ara verdin.`);
   });
 
-  for (const q of f.questions) {
-    if (!A.usedIds.has(q.id)) { A.queue.push(q); A.usedIds.add(q.id); }
-  }
-  if (!A.queue.length) {
-    // Karma motoru hiç soru vermediyse boş akış açma; dürüstçe söyle.
-    A = null;
-    toast('Akış için soru bulunamadı.');
-    return false;
-  }
-
   lastRun = null;
   render();
   return true;
+}
+
+/** Vadesi gelmiş tekrar sorularından doğrudan akış başlatır. */
+export function startDue() {
+  return start({ dueOnly: true, dersler: [...seciliDers] });
+}
+
+/** Kapanış ekranındaki çözülmemiş yanlışları ölçüt (criterion) kipinde tekrar açar. */
+export function startRetryRun() {
+  if (!lastRun || !lastRun.unresolvedIds || !lastRun.unresolvedIds.length) return false;
+  const qs = lastRun.unresolvedIds.map(id => questionById.get(id)).filter(Boolean);
+  if (!qs.length) return false;
+  // Sırayı karıştır: konum ezberi değil gerçek geri çağırma
+  for (let i = qs.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [qs[i], qs[j]] = [qs[j], qs[i]];
+  }
+  return start({ questions: qs, criterionMode: true, label: 'Yanlışları kilitle' });
 }
 
 /* ---------- render ---------- */
@@ -145,34 +179,28 @@ export function render() {
   document.body.classList.add('in-session');
 
   if (!A.queue.length) {
-    // Kuyruk beklenmedik şekilde boşaldı → kapanışa geç.
     finish();
     return;
   }
 
   const q = A.queue[0];
   const { premise, ask } = splitStem(q.stem);
-  const topic = q.topicId ? topicById.get(q.topicId) : null;
-  // 20 Eylül 2026: flowScore göstergesi ve ona bağlı otomatik mola kaldırıldı.
-  // Gösterge doğruluğu yargılıyordu: ilk denemede %55 isabetle ekran çoğu
-  // zaman "Isınıyor / Mola ver" yazıyor, üstüne "iki cevap arası ≤ 8 sn"
-  // kesintisizlik ölçütü açıklamayı OKUMAYI cezalandırıyordu. Sonra da
-  // soruların ortasında tam ekran mola perdesi açıyordu. Akışı bozan tam
-  // olarak buydu. Yerine yalnız artan şeyler geldi: tur noktaları ve harita.
+  const veiled = !A.answered && !A.revealed;
 
   host.innerHTML = `
     <div class="q-screen">
       <div class="q-strip akim-strip">
         <div class="q-strip-left">
-          <button class="q-quit-link" data-act="akim-quit" title="Akışı bitir">
+          <button class="q-quit-link" data-act="akim-quit" title="Akışı bitir (Esc)">
             <span class="q-quit-x">✕</span><span>Bitir</span>
           </button>
           <span class="q-strip-subj akim-label">${esc(A.label)}</span>
         </div>
-        <div class="q-strip-center">${roundHTML()}</div>
+        <div class="q-strip-center">${centerIndicatorHTML()}</div>
         <div class="q-strip-right">
           <span id="akim-break-slot">${breakChipHTML()}</span>
-          <span class="akim-map-chip" id="akim-map-chip" title="HMGS haritası: yanan kare / toplam (arşiv + HMGS benzeri)">${mapChipText()}</span>
+          <span class="akim-map-chip" id="akim-map-chip" title="HMGS haritası: oturan soru / toplam">${mapChipText()}</span>
+          ${recallButtonHTML()}
           <button class="icon-btn${adhdSettings().focusRail ? ' active' : ''}" data-act="adhd-toggle-rail" aria-pressed="${adhdSettings().focusRail}" title="Odak satırı: uzun metinde cümle cümle oku (F)" aria-label="Odak satırı">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;">
               <line x1="4" y1="6" x2="20" y2="6" opacity="0.35"></line>
@@ -199,7 +227,13 @@ export function render() {
             ${premiseHTML(premise)}
             ${negativeBannerHTML(ask)}
             <div class="q-ask">${enhanceAskHTML(ask, rich)}</div>
-            <div class="opts" id="opts">
+            <div class="akim-recall-veil" id="akim-recall-veil"${veiled ? '' : ' hidden'}>
+              <span class="akim-recall-txt">Önce kuralı ve cevabı zihninde kur.</span>
+              <button type="button" class="btn btn-2 akim-reveal-btn" data-act="akim-reveal-opts">
+                <span>Şıkları göster</span><span class="kbd">Boşluk</span>
+              </button>
+            </div>
+            <div class="opts" id="opts"${veiled ? ' hidden' : ''}>
               ${q.options.map(o => optionRowHTML(o, { pickAct: 'akim-pick' })).join('')}
             </div>
             <div class="akim-bet" id="akim-bet" hidden>
@@ -215,29 +249,25 @@ export function render() {
             </div>
           </div>
 
-          <div class="q-main-foot" id="q-actions">
+          <div class="q-main-foot" id="q-actions"${A.answered ? ' hidden' : ''}>
             <button class="btn btn-2 btn-s" data-act="akim-park" title="Bu soruyu boş bırakmadan kuyruğun 6 adım arkasına bırak (P)">Sonraya bırak <span class="kbd">P</span></button>
-            <button class="btn btn-2 btn-s" data-act="akim-dontknow">Bilmiyorum · çözümü göster</button>
-            <button class="btn btn-2 btn-s" data-act="akim-ask-gemini" title="Soruyu ve beş şıkkı ipucu istemi olarak kopyalar — doğru şık gönderilmez (G)">İpucu İste <span class="kbd">G</span></button>
+            <button class="btn btn-2 btn-s" data-act="akim-dontknow">Bilmiyorum</button>
+            <button class="btn btn-2 btn-s" data-act="akim-ask-gemini" title="Soruyu ve beş şıkkı ipucu istemi olarak kopyalar (G)">İpucu <span class="kbd">G</span></button>
             <span class="hint">
-              <span class="kbd">A</span>–<span class="kbd">E</span> seç · <span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> bahis · <span class="kbd">P</span> park · <span class="kbd">F</span> odak
+              <span class="kbd">A</span>–<span class="kbd">E</span> seç · <span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> bahis · sağ tık ele · <span class="kbd">R</span> gizle
             </span>
           </div>
-          ${topic ? `<p class="hint q-topic-hint">Bağlı konu: ${esc(topic.title)}</p>` : ''}
         </div>
         <aside class="q-side"><div id="fb"></div></aside>
       </div>
     </div>`;
 
   if (!A.answered) {
-    /* أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ · بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ · رَبِّ يَسِّرْ وَلَا تُعَسِّرْ رَبِّ تَمِّمْ بِالْخَيْرِ */
     A.armed = null;
     A.qStart = performance.now();
     seans.qBegin();
     startTick();
   } else {
-    // Dönüşte (örn. başka görünüme gidip gelince) cevabı yeniden çiz, soruyu
-    // sıfırlayıp ikinci kez kaydetme.
     const last = A.log[A.log.length - 1];
     if (last && last.qId === A.queue[0].id) {
       paintResult(A.queue[0], last.chosen, last, last.sched, last.ms);
@@ -245,7 +275,40 @@ export function render() {
   }
 }
 
-/* ---------- tur, harita, mola: şeritteki üç sakin gösterge ---------- */
+/* ---------- örtük hatırlama (covert retrieval) ---------- */
+
+export function isRecallVeiled() { return !!A && !A.answered && !A.revealed; }
+
+export function revealOptions() {
+  if (!A || A.answered || A.revealed) return false;
+  A.revealed = true;
+  const veil = $('#akim-recall-veil');
+  const opts = $('#opts');
+  if (veil) veil.hidden = true;
+  if (opts) {
+    opts.hidden = false;
+    opts.classList.remove('akim-opts-in');
+    void opts.offsetWidth;
+    opts.classList.add('akim-opts-in');
+  }
+  return true;
+}
+
+/** R tuşu veya ikonla "Önce düşün" açılıp kapatıldığında açık soruyu sayacı sıfırlamadan günceller. */
+export function syncRecallMode(on) {
+  if (!A || A.answered) return;
+  if (!on && !A.revealed) {
+    revealOptions();
+  } else if (on && A.revealed && !A.armed) {
+    A.revealed = false;
+    const veil = $('#akim-recall-veil');
+    const opts = $('#opts');
+    if (veil) veil.hidden = false;
+    if (opts) opts.hidden = true;
+  }
+}
+
+/* ---------- tur, harita, mola: şeritteki sakin göstergeler ---------- */
 
 /** Tur: ADHD dostu 5 soruluk yakın hedef (tıklayınca 5 / 10 arası değişir).
     Noktalar yalnız dolar, renkleri doğruluğu yargılamaz. */
@@ -257,6 +320,15 @@ function roundState() {
   const n = A ? A.log.length : 0;
   if (A && A.answered && n > 0) return { idx: Math.ceil(n / r), filled: ((n - 1) % r) + 1, size: r };
   return { idx: Math.floor(n / r) + 1, filled: n % r, size: r };
+}
+
+function centerIndicatorHTML() {
+  if (A && A.criterionMode) {
+    const rem = A.queue.length - (A.answered && A.log[A.log.length - 1]?.ok && !CONF[A.log[A.log.length - 1]?.conf]?.logic ? 1 : 0);
+    const done = Math.max(0, A.criterionTotal - Math.max(0, rem));
+    return `<span class="akim-criterion-pill" id="akim-round" title="Her yanlış sağlam çözülene kadar döner">Kilitlenen <b>${done}</b> / ${A.criterionTotal}</span>`;
+  }
+  return roundHTML();
 }
 
 function roundHTML() {
@@ -276,7 +348,7 @@ export function toggleRoundSize() {
   const next = adhdSettings().roundSize === 5 ? 10 : 5;
   updateAdhdSettings({ roundSize: next });
   const rnd = $('#akim-round');
-  if (rnd) rnd.outerHTML = roundHTML();
+  if (rnd && A && !A.criterionMode) rnd.outerHTML = roundHTML();
   toast(`Tur uzunluğu ${next} soru olarak ayarlandı.`);
 }
 
@@ -325,24 +397,26 @@ export function dismissSoftBreak() {
   if (slot) slot.innerHTML = breakChipHTML();
 }
 
-function mapRowHTML(subjectId, nowId, justSealed) {
+/**
+ * Geri bildirim kartı içi tek satırlık sakin ders ilerleme çizgisi.
+ * Eskiden burada 182 karelik 5 satırlık ızgara duruyordu ve cevaptan sonraki
+ * en kritik okuma penceresinde açıklamayı aşağı itiyordu; tam harita giriş ve
+ * kapanıştaki çekmecede kalır.
+ */
+function mapMiniHTML(subjectId, lit, justSealed) {
   const row = hmgsMapRow(subjectId);
   if (!row) return '';
-  const tiles = row.tiles.map(t =>
-    `<i class="mt ${t.s}${t.id === nowId ? ' now' : ''}${t.tier === 2 ? ' t2' : ''}"></i>`).join('');
+  const pct = row.total ? Math.round((row.lit / row.total) * 100) : 0;
   const done = row.lit === row.total;
-  return `<div class="akim-maprow${done ? ' sealed' : ''}">
-    <div class="akim-maprow-head">
-      <span class="akim-maprow-name">${esc(subjectName(subjectId))}</span>
-      <span class="akim-maprow-n"><b>${row.lit}</b> / ${row.total}${row.open ? ` · <span class="akim-open-n">${row.open} bekliyor</span>` : ''}</span>
-    </div>
-    <div class="akim-tiles">${tiles}</div>
-    ${justSealed ? `<div class="akim-sealed-line">Bu dersin HMGS soruları tamamen yandı.</div>` : ''}
-  </div>`;
+  return `<div class="akim-map-mini${done ? ' sealed' : ''}${lit ? ' lit-now' : ''}">
+    <span class="akim-map-mini-name">${esc(subjectName(subjectId))}</span>
+    <span class="akim-map-mini-track" aria-hidden="true"><i style="width:${pct}%"></i></span>
+    <span class="akim-map-mini-n"><b>${row.lit}</b>/${row.total}${row.open ? ` · <span class="akim-open-n">${row.open} açık</span>` : ''}</span>
+  </div>
+  ${justSealed ? `<div class="akim-sealed-line">Bu dersin HMGS soruları tamamen oturdu.</div>` : ''}`;
 }
 
-/** Harita kapalı bir çekmecede durur: 1.400+ kare açık ekranda boğuyordu
-    (23 Kasım 2026, "minimalist, ferah"). Başlıkta yalnız yanan/toplam. */
+/** Harita kapalı bir çekmecede durur: 1.400+ kare açık ekranda boğuyordu. */
 function fullMapHTML(highlight = new Set()) {
   const m = hmgsMap();
   if (!m.total) return '';
@@ -377,29 +451,24 @@ function fullMapBody(m, highlight) {
   </div>`;
 }
 
-// Nasıl çalıştığı yalnız başlığın ipucunda: ekranda açıklama paragrafı yok
-// (23 Kasım 2026, ADHD: "etrafta çok şey olmasın").
+// Nasıl çalıştığı yalnız başlığın ipucunda: ekranda açıklama paragrafı yok.
 const AKIS_IPUCU = 'Şıkkı seç, bahsini koy: Eminim · Sanırım · Mantıkla. "Mantıkla" dediğin soru doğru çıksa bile tekrar gelir.\n'
-  + 'Yanlışlar birkaç soru sonra geri gelir; doğru çözünce haritadaki kare yanar ve sönmez.\n'
-  + 'Ders seçmezsen bütün dersler karışık gelir.';
+  + 'Yanlışlar aynı oturumda yaklaşık 10 soru sonra geri gelir; doğru çözünce haritadaki kare yanar ve sönmez.\n'
+  + 'İstersen R tuşuyla "Önce düşün" modunu açıp şıkları görmeden kuralı zihninde kurabilirsin.';
 
 function landingHTML() {
   return `<div class="wrap-read akim-landing">
     <h1 class="page" title="${esc(AKIS_IPUCU)}">Akış</h1>
-    ${dersSeciciHTML()}
+    ${dersSeciciHTML(false)}
     ${fullMapHTML()}
   </div>`;
 }
 
-/* ---------- ders seçici ----------
-   26 Eylül 2026 akşam: en çok net kaybettiren üç ders kart, geri kalanı tek
-   satırlık çipler. Aynı seçici kapanış ekranında da durur; eskiden kapanış
-   yalnız "Devam" gösteriyordu ve başka derse geçmek için sayfayı yenilemek
-   gerekiyordu. */
+/* ---------- ders seçici ---------- */
 
 const netYaz = n => `−${n.toFixed(1).replace('.', ',')}`;
 
-function dersSeciciHTML(kapanis = false) {
+function dersSeciciHTML(kapanis = false, extraCta = '') {
   const rows = dersDurumu();
   const n = seciliDers.size;
   const secili = [...seciliDers];
@@ -408,6 +477,14 @@ function dersSeciciHTML(kapanis = false) {
     ? (n ? `Devam · ${ad}` : 'Akışa devam')
     : (n ? `Başlat · ${ad}` : 'Başlat · Bütün dersler');
   const tik = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l2.9 2.8 6.1-6.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  // Vadesi gelmiş tekrar sayısı (seçili ders varsa ona göre süzülür)
+  const dueCount = !kapanis
+    ? dueQuestions().filter(d => !n || seciliDers.has(d.q.subjectId)).length
+    : 0;
+  const dueBtn = !kapanis && dueCount > 0
+    ? `<button class="btn btn-2 akim-due-btn" data-act="akim-start-due" title="Yalnız vadesi gelmiş tekrar sorularıyla başla">Tekrarlar · ${dueCount}</button>`
+    : '';
 
   const kart = r => {
     const on = seciliDers.has(r.id);
@@ -426,13 +503,13 @@ function dersSeciciHTML(kapanis = false) {
     </button>`;
   };
 
-  // Başlat en üstte (tek ana iş); ders seçimi isteğe bağlı, altında.
-  // Diğer 17 ders kapalı çekmecede; içinden biri seçiliyse açık kalır.
   const diger = rows.filter(r => !r.eksik);
   const digerAcik = diger.some(r => seciliDers.has(r.id));
   return `<section class="ak-sec${kapanis ? ' kapanis' : ''}">
     <div class="ak-basla">
       <button class="btn akim-go" data-act="akim-start">${esc(baslat)}</button>
+      ${extraCta}
+      ${dueBtn}
       ${n ? `<button class="ak-temizle" data-act="akim-ders-temizle">Seçimi kaldır</button>` : ''}
     </div>
     <span class="ak-etiket">Eksiğin burada</span>
@@ -458,6 +535,14 @@ export function startSecili() { return start({ dersler: [...seciliDers] }); }
 /** Konular ekranından tek derslik akış (seçim, kapanıştaki "Devam" için de tutulur). */
 export function startDers(id) { if (!id) return false; seciliDers = new Set([id]); return start({ dersler: [id] }); }
 
+/** Süreyi okunur yazar ("42 sn" veya "9 dk"); 0 dakika yazmaz. */
+function fmtDuration(sec) {
+  const s = Math.max(0, Math.round(sec || 0));
+  if (s < 60) return `${s} sn`;
+  const dk = Math.round(s / 60);
+  return `${dk} dk`;
+}
+
 /** "3 kaçış · toplam 2 dk 10 sn" gibi bir süreyi dk/sn olarak yazar. */
 function fmtDkSn(ms) {
   const sn = Math.round(ms / 1000);
@@ -466,68 +551,100 @@ function fmtDkSn(ms) {
   return dk > 0 ? `${dk} dk ${kalanSn} sn` : `${kalanSn} sn`;
 }
 
-/** Odak izi özeti: kaçış yoksa "Kaçış yok.", varsa kaçış + yapay zeka turu satırı. */
+/** Odak izi özeti: kaçış yoksa "Kaçış yok", varsa kaçış + yapay zeka turu. */
 function odakIziHTML(run) {
   const kacisPart = run.escapes
-    ? `${run.escapes} kaçış · toplam ${fmtDkSn(run.escapeMs)}`
-    : 'Kaçış yok.';
+    ? `${run.escapes} kaçış (${fmtDkSn(run.escapeMs)})`
+    : 'Kaçış yok';
   const aiPart = run.aiTrips
-    ? `${run.aiTrips} yapay zeka turu · ort. ${fmtDkSn(run.aiMs / run.aiTrips)}`
+    ? `${run.aiTrips} analiz (${fmtDkSn(run.aiMs / run.aiTrips)})`
     : null;
-  return aiPart ? `${kacisPart}  |  ${aiPart}` : kacisPart;
+  return aiPart ? `${kacisPart} · ${aiPart}` : kacisPart;
 }
 
 /**
- * Kapanış ekranı: devam etmek dolu/büyük buton, çıkmak metin bağlantısı
- * (18 Eylül 2026, kullanıcı talimatı). Başlık "bitti" değil "durdu".
- * 20 Eylül: haritada bu akışta yanan kareler vurgulanır, bahis isabeti eklendi.
+ * Veriye dayalı kalibrasyon yorumu: sabit genel tavsiye yerine bu oturumun
+ * gerçek bahis ve eleme verisinden tek somut cümle üretir.
+ */
+function calibrationNote(run) {
+  const cal = run.calib;
+  if (run.elimTrapCount > 0) {
+    return `${run.elimTrapCount} soruda doğru şıkkı çizip eledin; şıkkı çizmeden önce kökü son kez tara.`;
+  }
+  if (cal.sure.n >= 2) {
+    const surePct = Math.round((cal.sure.ok / cal.sure.n) * 100);
+    if (surePct < 75) {
+      return `Eminim dediklerinde isabet %${surePct}: kesin sandığın kural istisnalarını yakından yokla.`;
+    }
+  }
+  if (cal.guess.n >= 2) {
+    const guessPct = Math.round((cal.guess.ok / cal.guess.n) * 100);
+    if (guessPct > 25) {
+      return `Mantıkla buldukların %${guessPct} tuttu; sezgin rastgele şansın (%20) üstünde, sınavda boş bırakma.`;
+    }
+  }
+  return '';
+}
+
+/**
+ * Kapanış ekranı (28 Kasım 2026 sadeleştirme + ölçüt pekiştirme):
+ * Üç ağır kart yığını yerine tek yatay özet bandı, veriye dayalı kalibrasyon,
+ * çözülmemiş yanlış varsa tek tıkla "kilitle" eylemi ve ders seçici.
  */
 function closingHTML(run) {
   const acc = run.total ? Math.round((run.correct / run.total) * 100) : 0;
   const cal = run.calib;
   const calRow = (k, label) => cal[k].n
-    ? `<div class="akim-cal-row"><span>${label}</span><span><b>${cal[k].ok}/${cal[k].n}</b> doğru · %${Math.round(cal[k].ok / cal[k].n * 100)}</span></div>` : '';
-  const calHTML = (cal.sure.n + cal.think.n + cal.guess.n)
-    ? `<div class="card akim-cal"><div class="akim-cal-k">Bahis isabetin</div>
-        ${calRow('sure', 'Eminim dediklerin')}${calRow('think', 'Sanırım dediklerin')}${calRow('guess', 'Mantıkla bulduklarının')}
-        ${run.hintN ? `<div class="akim-cal-row"><span>İpucuyla çözdüklerin</span><span><b>${run.hintN}</b> soru · bahse girmedi</span></div>` : ''}
-        <p class="hint" style="margin:0.6rem 0 0">Sınavda yanlış doğruyu götürmüyor: mantıkla bulduklarının isabeti %20'nin üstündeyse bilgin sandığından fazla.</p>
+    ? `<div class="akim-cal-row"><span>${label}</span><span><b>${cal[k].ok}/${cal[k].n}</b> · %${Math.round(cal[k].ok / cal[k].n * 100)}</span></div>` : '';
+  const hasCal = (cal.sure.n + cal.think.n + cal.guess.n) > 0;
+  const calNote = hasCal ? calibrationNote(run) : '';
+  const calHTML = hasCal
+    ? `<div class="card akim-cal">
+        <div class="akim-cal-k">Bahis isabetin</div>
+        ${calRow('sure', 'Eminim')}${calRow('think', 'Sanırım')}${calRow('guess', 'Mantıkla')}
+        ${run.hintN ? `<div class="akim-cal-row"><span>İpucuyla</span><span><b>${run.hintN}</b> · bahse girmedi</span></div>` : ''}
+        ${calNote ? `<p class="akim-cal-note">${esc(calNote)}</p>` : ''}
       </div>` : '';
-  return `<div class="wrap-read akim-landing">
-    <h1 class="page">Akış durdu</h1>
-    <p class="page-sub">${run.total} soru · ${Math.round(run.durationSec / 60)} dakika · %${acc} isabet</p>
-    <p class="page-sub" style="margin-top:-0.35rem">${esc(odakIziHTML(run))}</p>
 
-    <div class="grid grid-3" style="margin-bottom:1.25rem">
-      <div class="metric">
-        <div class="metric-k">Yanan kare</div>
-        <div class="metric-v" style="color:var(--ok)">+${run.litGain}</div>
-        <div class="metric-n">haritaya eklendi</div>
+  const retryBtn = run.unresolvedIds && run.unresolvedIds.length
+    ? `<button class="btn btn-2 akim-retry-btn" data-act="akim-retry-run" title="Bu oturumda takıldığın soruları sağlam çözene kadar sırayla tekrar sor">${run.unresolvedIds.length} yanlışı şimdi kilitle</button>`
+    : '';
+
+  const title = run.criterionDone ? 'Yanlışlar kilitlendi' : 'Akış durdu';
+  const subParts = [`${run.total} soru`, fmtDuration(run.durationSec), `%${acc} isabet`, odakIziHTML(run)];
+
+  return `<div class="wrap-read akim-landing akim-closing">
+    <h1 class="page">${esc(title)}</h1>
+    <p class="page-sub akim-close-sub">${esc(subParts.join(' · '))}</p>
+
+    <div class="akim-close-stats">
+      <div class="akim-stat">
+        <span class="akim-stat-v is-ok">+${run.litGain}</span>
+        <span class="akim-stat-k">yanan kare</span>
       </div>
-      <div class="metric">
-        <div class="metric-k">Oturan kural</div>
-        <div class="metric-v">${run.milestones}</div>
-        <div class="metric-n">${run.milestones ? 'yanlıştan doğruya döndü' : 'henüz yok'}</div>
+      <div class="akim-stat">
+        <span class="akim-stat-v">${run.milestones}</span>
+        <span class="akim-stat-k">oturan kural</span>
       </div>
-      <div class="metric">
-        <div class="metric-k">Açık halka</div>
-        <div class="metric-v" style="color:var(--warn)">${run.openNow}</div>
-        <div class="metric-n">geri gelecek soru</div>
+      <div class="akim-stat">
+        <span class="akim-stat-v is-warn">${run.openNow}</span>
+        <span class="akim-stat-k">açık tekrar</span>
       </div>
     </div>
+
     ${calHTML}
 
-    ${dersSeciciHTML(true)}
-    <button class="btn-link" data-act="go-today">Bugün ekranına dön</button>
-    <p class="hint" style="margin:0.75rem 0 1.25rem">Bu akışın çözümleri çalışma kaydına (Takip) yazıldı. ${coverageLine()}</p>
+    ${dersSeciciHTML(true, retryBtn)}
+
+    <div class="akim-close-foot">
+      <button class="btn-link" data-act="go-today">Bugün ekranına dön</button>
+      <span class="akim-close-cov">${esc(coverageLine())}</span>
+    </div>
     ${fullMapHTML(run.litIds)}
   </div>`;
 }
 
-/* ---------- zaman çizgisi ----------
-   Sayı yerine ince, nötr bir çizgi: 75 sn'de dolar ve orada durur, kırmızıya
-   dönmez. Soru ortasında saate bakmak dikkati böler (akışın "zaman duygusunun
-   kaybolması" koşulu); süre cevaptan sonra geri bildirimde saniyesiyle yazar. */
+/* ---------- zaman çizgisi ---------- */
 
 function startTick() {
   stopTick();
@@ -542,11 +659,12 @@ function startTick() {
 }
 function stopTick() { if (tick) { clearInterval(tick); tick = null; } }
 
-/* ---------- cevaplama: seç → bahis → sonuç ---------- */
+/* ---------- cevaplama: seç -> bahis -> sonuç ---------- */
 
 /** Şıkkı seçer ama kilitlemez; bahis satırını açar. Aynı şık/başka şık serbest. */
 export function arm(key) {
   if (!A || A.answered) return;
+  if (!A.revealed) revealOptions();
   const q = A.queue[0];
   if (!q.options.some(o => o.key === key)) return;
   A.armed = key;
@@ -555,16 +673,13 @@ export function arm(key) {
   if (bet) {
     bet.hidden = false;
     paintBet();
-    const darEkran = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      && window.matchMedia('(max-width: 767px)').matches;
-    if (darEkran) requestAnimationFrame(() => bet.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+    requestAnimationFrame(() => bet.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
   }
 }
 
 /**
  * Bahis şeridini duruma göre boyar. Cevaptan önce ipucu istenmişse üç
- * düğmelik bahis kalkar, yerine tek "kilitle" düğmesi gelir: o noktada
- * sorulacak güven sorusu kalmamıştır (bkz. engine.js CONF.hint).
+ * düğmelik bahis kalkar, yerine tek "kilitle" düğmesi gelir (bkz. CONF.hint).
  */
 function paintBet() {
   const helped = !!A && A.geminiAskedPreAnswer;
@@ -593,9 +708,8 @@ export function commit(conf = 'think') {
  */
 export function pick(key, conf = 'think') {
   if (!A || A.answered) return;
+  if (!A.revealed) revealOptions();
   const q = A.queue[0];
-  // Cevaptan önce ipucu istendiyse bahis sorulmaz; sorulmuş olsa bile (eski
-  // çağrı, klavye alışkanlığı) 'hint' olarak kaydedilir. Bkz. engine.js CONF.
   const c = A.geminiAskedPreAnswer ? 'hint' : (CONF[conf] ? conf : 'think');
   const before = tierOf(q) !== TIER_ADV ? tileState(q.id) : null;
   const t = seans.qEnd();
@@ -616,6 +730,7 @@ export function pick(key, conf = 'think') {
 
 export function dontKnow() {
   if (!A || A.answered) return;
+  if (!A.revealed) revealOptions();
   const q = A.queue[0];
   const before = tierOf(q) !== TIER_ADV ? tileState(q.id) : null;
   const t = seans.qEnd();
@@ -639,10 +754,12 @@ function finishAnswer(q, chosen, row, sched, ms, before) {
     const r = hmgsMapRow(q.subjectId);
     if (r && r.lit === r.total && !A.sealed.has(q.subjectId)) { A.sealed.add(q.subjectId); sealed = true; }
   }
+  const solid = row.ok && !(row.conf && CONF[row.conf]?.logic);
+  if (!solid) A.sessionMissed.add(q.id);
+  else A.sessionMissed.delete(q.id);
+
   const gap = sched && sched.kind === 'mezun' ? answersSincePrev(q.id) : null;
   A.log.push({ ...row, sched, q, lit, sealed, gap });
-  // Bugün rotasından girildiyse günün akış payı dolunca bir kez haber ver.
-  // Akış kapanmaz (kapanışsız tasarım korunur); yalnız hedefin bittiği söylenir.
   if (A.hedef && !A.hedefTamam && A.log.length >= A.hedef) {
     A.hedefTamam = true;
     toast('Günün akış payı tamam. İstersen devam et, istersen Bugün ekranına dön.');
@@ -651,44 +768,43 @@ function finishAnswer(q, chosen, row, sched, ms, before) {
 }
 
 /**
- * Sonuç cümlesi: doğru/yanlış × bahis. Kısa, somut, abartısız. Hepsi gerçek
- * bir duruma karşılık gelir (tekrar gelecek mi, kare yandı mı).
+ * Sonuç cümlesi: doğru/yanlış × bahis. Kısa, somut, abartısız.
  */
 export function verdictOf(row, sched, entry) {
-  if (row.chosen === null) return { head: 'Boş bıraktın', sub: 'Birkaç soru sonra yeniden gelecek. Sınavda boş bırakma: yanlış doğruyu götürmüyor.', tone: 'no' };
+  if (row.chosen === null) return { head: 'Boş bıraktın', sub: 'Yaklaşık 10 soru sonra yeniden gelecek. Sınavda yanlış doğruyu götürmüyor.', tone: 'no' };
   if (sched && sched.kind === 'mezun') {
-    const g = entry && entry.gap != null ? `${entry.gap} soru önce yanlış yapmıştın. ` : '';
+    const g = entry && entry.gap != null ? `${entry.gap} soru önce takılmıştın. ` : '';
     const sonra = sched.hazir ? 'Sınava kadar kalıcı.' : `${sched.gun} gün sonra bir kez daha yoklanacak.`;
     return { head: 'Oturdu', sub: `${g}Bu sefer doğru: kare yandı. ${sonra}`, tone: 'win' };
   }
-  // v4: aralıklı yoklamada doğru. Günler sonra hatırlamak asıl öğrenme kanıtı.
   if (sched && sched.kind === 'hatirladi' && row.ok) {
     const sonra = sched.hazir ? 'Sınava kadar kalıcı.' : `Sıradaki yoklama ${sched.gun} gün sonra.`;
     return { head: 'Hatırladın', sub: `${sched.gecen} gün önce çözmüştün. ${sonra}`, tone: 'win' };
   }
   if (row.elimTrap) {
     return row.ok
-      ? { head: 'Doğru, ama doğru şıkkı çizmiştin', sub: 'Sonradan döndün. Sınavda çizdiğin şıkka dönmeyebilirsin; çizmeden önce bir kez daha oku.', tone: 'hyper' }
-      : { head: 'Doğru şıkkı çizmişsin', sub: `Doğru cevap ${row.correctKey}, onu elemiştin. Açıklamada ${row.correctKey} şıkkının neden doğru olduğuna bak.`, tone: 'hyper' };
+      ? { head: 'Doğru, ama çizmiştin', sub: 'Sonradan döndün. Çizmeden önce bir kez daha oku.', tone: 'hyper' }
+      : { head: 'Doğru şıkkı çizmişsin', sub: `Doğru cevap ${row.correctKey}, onu elemiştin. Açıklamada neden doğru olduğuna bak.`, tone: 'hyper' };
   }
   const c = row.conf;
   if (c === 'hint') {
     return row.ok
-      ? { head: 'Doğru, ipucuyla', sub: 'Kuralı ipucundan öğrendin. Bu soru bahse girmedi; birkaç soru sonra yardımsız yeniden gelecek.', tone: 'ok' }
-      : { head: 'Yanlış, ipucuna rağmen', sub: 'Açıklamayı tekrar oku: kural değil, kuralın bu olaya uygulanması kaymış olabilir. Soru yine gelecek.', tone: 'no' };
+      ? { head: 'Doğru, ipucuyla', sub: 'Kuralı ipucundan çözdün. Yaklaşık 10 soru sonra yardımsız yeniden gelecek.', tone: 'ok' }
+      : { head: 'Yanlış, ipucuna rağmen', sub: 'Kuralın bu olaya uygulanmasını kontrol et. Soru yeniden gelecek.', tone: 'no' };
   }
   if (row.ok) {
     if (c === 'sure')  return { head: 'Doğru', sub: 'Emindin, haklıydın.', tone: 'ok' };
-    if (c === 'guess') return { head: 'Doğru, ama kuralı bilmiyordun', sub: 'Mantıkla buldun: birkaç soru sonra yine gelecek, o zaman kuralla çöz.', tone: 'ok' };
+    if (c === 'guess') return { head: 'Doğru, ama mantıkla', sub: 'Kuralı oturtmak için yaklaşık 10 soru sonra yeniden gelecek.', tone: 'ok' };
     return { head: 'Doğru', sub: 'Sezgin doğru çıktı.', tone: 'ok' };
   }
-  if (c === 'sure')  return { head: 'Yanlış, ama emindin', sub: 'Bu en iyi öğrenilen hata türü: şimdi dikkatle okuduğun açıklama kalıcı olur. Birkaç soru sonra yine gelecek.', tone: 'hyper' };
-  if (c === 'guess') return { head: 'Yanlış', sub: 'Bilmediğini biliyordun. Birkaç soru sonra yine gelecek.', tone: 'no' };
-  return { head: 'Yanlış', sub: 'Birkaç soru sonra yine gelecek.', tone: 'no' };
+  if (c === 'sure')  return { head: 'Yanlış, ama emindin', sub: 'En kalıcı öğrenme anı: şimdi okuduğun kural oturur. Yaklaşık 10 soru sonra geri gelecek.', tone: 'hyper' };
+  if (c === 'guess') return { head: 'Yanlış', sub: 'Bilmediğini biliyordun. Yaklaşık 10 soru sonra yeniden gelecek.', tone: 'no' };
+  return { head: 'Yanlış', sub: 'Yaklaşık 10 soru sonra yeniden gelecek.', tone: 'no' };
 }
 
 /** Tur bittiyse tek satırlık özet (ekranı kapatmaz). */
 function roundSummaryHTML() {
+  if (A.criterionMode) return '';
   const r = roundSize();
   const n = A.log.length;
   if (!n || n % r !== 0) return '';
@@ -700,6 +816,15 @@ function roundSummaryHTML() {
   if (lit) parts.push(`${lit} kare yandı`);
   if (mez) parts.push(`${mez} kural oturdu`);
   return `<div class="akim-round-done"><b>Tur ${n / r} tamam</b> · ${parts.join(' · ')}</div>`;
+}
+
+function cleanTopicLabel(topic) {
+  if (!topic || !topic.title) return '';
+  return String(topic.title)
+    .replace(/^\s*\d+\.\s*/, '')
+    .replace(/\s*\([^)]*\bm\.\s*\d[^)]*\)\s*/gi, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 }
 
 function paintResult(q, chosen, row, sched, ms) {
@@ -715,18 +840,15 @@ function paintResult(q, chosen, row, sched, ms) {
   });
   const bet = $('#akim-bet');
   if (bet) bet.hidden = true;
+  const qActions = $('#q-actions');
+  if (qActions) qActions.hidden = true;
 
   const v = verdictOf(row, sched, entry);
   const icon = row.ok ? '✓' : (chosen === null ? '–' : '✕');
   const confChip = row.conf ? `<span class="chip akim-conf-chip ${row.conf}">${esc(CONF[row.conf].label)}</span>` : '';
 
-  // Cevaptan SONRAKİ "Mantık" rozeti 20 Eylül 2026'da kaldırıldı: aynı kararı
-  // bahis şeridi cevaptan ÖNCE alıyor (CONF.guess = "Mantıkla", logic:true).
-  // İki ayrı noktada aynı soruyu sormak hem tekrarlıydı hem de sonradan
-  // verilen karar doğruyu gördükten sonra veriliyordu (kalibrasyon kirlenir).
-
-  const attentionBadge = !row.ok ? `
-    <button class="badge-logic" data-act="akim-toggle-attention" id="badge-attention" title="Bildim ama dikkatsizlik yaptım — konu değil, dikkat eksikliği">
+  const attentionBtn = !row.ok ? `
+    <button class="btn btn-2 btn-s akim-attn-btn${entry && entry.attentionError ? ' active' : ''}" data-act="akim-toggle-attention" id="badge-attention" title="Bildim ama dikkatsizlik yaptım">
       <span class="badge-logic-dot"></span><span>Dikkat</span>
     </button>` : '';
 
@@ -736,73 +858,88 @@ function paintResult(q, chosen, row, sched, ms) {
   }
 
   const geminiBtn = chosen === null
-    ? `<button class="btn btn-2 btn-s" data-act="akim-ask-gemini" title="Doğru şıkkı ve uygulama açıklamasını analiz istemi olarak kopyalar (G)">Boşu Analiz Et <span class="kbd">G</span></button>`
+    ? `<button class="btn btn-2 btn-s" data-act="akim-ask-gemini" title="Doğru şıkkı ve açıklamayı analiz istemi olarak kopyalar (G)">Analiz Et <span class="kbd">G</span></button>`
     : row.ok
-      ? `<button class="btn btn-2 btn-s" data-act="akim-ask-gemini" title="Doğru şıkkı, diğer şıkların tuzağını ve uygulama açıklamasını sağlama istemi olarak kopyalar (G)">Sağlamasını Yap <span class="kbd">G</span></button>`
-      : `<button class="btn btn-2 btn-s" data-act="akim-ask-gemini" title="Seçtiğin şık, doğru şık ve uygulama açıklaması analiz istemi olarak kopyalanır (G)">Yanlışı Analiz Et <span class="kbd">G</span></button>`;
+      ? `<button class="btn btn-2 btn-s" data-act="akim-ask-gemini" title="Doğru şıkkı ve çeldiricileri sağlama istemi olarak kopyalar (G)">Sağlamasını Yap <span class="kbd">G</span></button>`
+      : `<button class="btn btn-2 btn-s" data-act="akim-ask-gemini" title="Seçtiğin şık ve doğru şıkkı analiz istemi olarak kopyalar (G)">Yanlışı Analiz Et <span class="kbd">G</span></button>`;
 
+  const kuralBtn = kuralButtonHTML(q);
   const mapBlock = tierOf(q) !== TIER_ADV
-    ? mapRowHTML(q.subjectId, q.id, entry && entry.sealed)
-    : `<div class="akim-maprow off"><span class="hint">İleri havuz sorusu · haritanın dışında</span></div>`;
+    ? mapMiniHTML(q.subjectId, !!(entry && entry.lit), !!(entry && entry.sealed))
+    : `<div class="akim-map-mini off"><span class="akim-map-mini-name">İleri havuz · haritanın dışında</span></div>`;
 
-  const radarHTML = kurtarmaRadariHTML({ q, chosen, ok: row.ok, sec, isReview: false, isMarked: false });
+  const radarRaw = kurtarmaRadariHTML({ q, chosen, ok: row.ok, sec, isReview: false, isMarked: false });
+  const radarFold = radarRaw
+    ? `<details class="akim-fold">
+        <summary><span class="ak-etiket">Sınav radarı</span></summary>
+        <div class="akim-fold-body">${radarRaw}</div>
+      </details>`
+    : '';
+
+  const topic = q.topicId ? topicById.get(q.topicId) : null;
+  const metaParts = [sourceText(q), subjectName(q.subjectId), cleanTopicLabel(topic), q.legalBasis].filter(Boolean);
+
   const fb = $('#fb');
   if (fb) {
     fb.innerHTML = `
       <div class="feedback ${row.ok ? 'ok' : 'no'} akim-fb tone-${v.tone}">
         <div class="fb-head">
-          <span class="fb-icon">${icon}</span>
-          <div class="fb-head-text">
-            <div class="fb-verdict">${esc(v.head)}</div>
-            <div class="fb-correct">Doğru şık: <b>${esc(q.correct)}</b></div>
+          <div class="fb-head-left">
+            <span class="fb-icon">${icon}</span>
+            <div class="fb-head-text">
+              <div class="fb-verdict">${esc(v.head)}</div>
+              <div class="fb-correct">Doğru şık: <b>${esc(q.correct)}</b></div>
+            </div>
           </div>
-          ${confChip}${sourceChip(q)}${attentionBadge}
-          <span class="fb-time chip">${fmtSec(sec)}</span>
+          <div class="fb-head-right">
+            ${confChip}
+            <span class="fb-time-pill">${fmtSec(sec)}</span>
+          </div>
         </div>
         <div class="akim-verdict-sub">${esc(v.sub)}</div>
         ${roundSummaryHTML()}
-        ${mapBlock}
         <div class="fb-body">
           ${progressiveExplanationHTML(q.explanation || 'Bu soru için gerekçeli açıklama henüz yazılmamış.', richBlock)}
-          ${radarHTML}
-          <div class="fb-meta-strip">
-            <div class="fb-meta-item"><span class="fb-meta-label">Kaynak</span><span class="fb-meta-val">${esc(sourceText(q))}</span></div>
-            <div class="fb-meta-item"><span class="fb-meta-label">Ders</span><span class="fb-meta-val">${esc(subjectName(q.subjectId))}</span></div>
-            ${q.legalBasis ? `<div class="fb-meta-item"><span class="fb-meta-label">Mevzuat</span><span class="fb-meta-val">${esc(q.legalBasis)}</span></div>` : ''}
-          </div>
+          ${mapBlock}
+          ${radarFold}
+          <div class="fb-meta-inline">${esc(metaParts.join(' · '))}</div>
           <div class="kural-slot" id="kural-slot" hidden></div>
         </div>
         <div class="fb-actions">
-          <div class="btn-row">
-            <button class="btn" data-act="akim-next">Devam</button>
+          <div class="fb-primary-action">
+            <button class="btn-next" data-act="akim-next">
+              <span>Devam</span>
+              <span class="kbd-pill">Enter</span>
+            </button>
+          </div>
+          <div class="fb-secondary-actions">
             ${geminiBtn}
-            ${kuralButtonHTML(q)}
+            ${kuralBtn}
+            ${attentionBtn}
           </div>
           <div class="fb-actions-meta">
-            <span class="hint"><span class="kbd">Enter</span> devam · <span class="kbd">D</span> detay${kuralButtonHTML(q) ? ' · <span class="kbd">K</span> kural' : ''} · <span class="kbd">G</span> yapay zeka</span>
+            <span class="hint"><span class="kbd">D</span> detay${kuralBtn ? ' · <span class="kbd">K</span> kural' : ''} · <span class="kbd">G</span> yapay zeka</span>
           </div>
         </div>
       </div>`;
   }
 
-  // Şeritteki sakin göstergeler: tur noktası ve harita sayacı.
+  // Şeritteki sakin göstergeler
   const rnd = $('#akim-round');
-  if (rnd) rnd.outerHTML = roundHTML();
+  if (rnd) rnd.outerHTML = centerIndicatorHTML();
   const brk = $('#akim-break-slot');
   if (brk) brk.innerHTML = breakChipHTML();
   const chip = $('#akim-map-chip');
-  if (chip) { chip.innerHTML = mapChipText(); if (entry && entry.lit) { chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump'); } }
+  if (chip) {
+    chip.innerHTML = mapChipText();
+    if (entry && entry.lit) {
+      chip.classList.remove('bump', 'lit');
+      void chip.offsetWidth;
+      chip.classList.add('bump', 'lit');
+    }
+  }
   const tl = $('#akim-timeline');
   if (tl) tl.style.width = '0%';
-
-  const btnDontKnow = document.querySelector('#q-actions [data-act="akim-dontknow"]');
-  if (btnDontKnow) btnDontKnow.style.display = 'none';
-  const btnPark = document.querySelector('#q-actions [data-act="akim-park"]');
-  if (btnPark) btnPark.style.display = 'none';
-  const qHint = document.querySelector('#q-actions .hint');
-  if (qHint) {
-    qHint.innerHTML = `<span class="kbd">Enter</span> sonraki soru · <span class="kbd">G</span> yapay zeka`;
-  }
 
   $('#q-shell')?.classList.add('answered');
 
@@ -821,25 +958,16 @@ function paintResult(q, chosen, row, sched, ms) {
   }
 }
 
-/* ---------- sorunun kaynağı ----------
-   Akış 18 Eylül'de practice.js'ten ayrılırken practice'teki "Kaynak" satırı
-   buraya taşınmamıştı; kullanıcı çözdüğü sorunun arşiv mı, HMGS benzeri
-   mi, ileri havuz mı olduğunu göremiyordu (19 Eylül 2026 şikâyeti).
-   Cevaptan ÖNCE gösterilmez: sınavda da yazmıyor. */
-function sourceChip(q) {
-  const t = tierOf(q);
-  if (t === 1) return '<span class="chip accent" title="Arşiv sınav sorusu">Arşiv sorusu</span>';
-  if (t === 2) return '<span class="chip" title="Gerçek sınavların biçimiyle üretilmiş soru">HMGS benzeri</span>';
-  return '<span class="chip" title="İleri düzey soru havuzu; HMGS düzeyinin üstünde">İleri havuz</span>';
-}
+/* ---------- sorunun kaynağı ---------- */
+
 function sourceText(q) {
   const t = tierOf(q);
   const label = stripEmoji(q.sourceBadgeLabel || q.examMeta?.badgeLabel || '').trim();
   if (t === 1) {
     const no = q.qNumber ? ` · ${q.qNumber}. soru` : '';
-    return (label || 'arşiv sınav sorusu') + no;
+    return (label || 'Arşiv sorusu') + no;
   }
-  if (t === 2) return 'HMGS benzeri (gerçek sınav biçiminde üretilmiş)';
+  if (t === 2) return 'HMGS benzeri';
   return label || 'İleri havuz';
 }
 
@@ -847,7 +975,7 @@ function sourceText(q) {
 function coverageLine() {
   const c = hmgsCoverage();
   if (!c.real.total && !c.similar.total) return '';
-  return `Gördüğün HMGS soruları: arşiv ${c.real.seen} / ${c.real.total} · HMGS benzeri ${c.similar.seen} / ${c.similar.total}.`;
+  return `Arşiv ${c.real.seen}/${c.real.total} · HMGS benzeri ${c.similar.seen}/${c.similar.total}`;
 }
 
 /** "Kaç HMGS sorusu gördüm" satırı. */
@@ -862,11 +990,10 @@ export function coverageHTML() {
 
 function $$opts() { return [...document.querySelectorAll('#opts .opt')]; }
 
-/* ---------- ilerleme ---------- */
+/* ---------- ilerleme ve oturum içi ardışık yeniden öğrenme ---------- */
 
 /**
  * Tıkayan soruyu boş bırakmadan kuyruğun 6 adım arkasına park eder.
- * Tek bir ağır soru yüzünden sekmeden kaçma döngüsünü kırar.
  */
 export function park() {
   if (!A || A.answered) return false;
@@ -879,6 +1006,7 @@ export function park() {
   seans.qDiscard();
   stopTick();
   A.armed = null;
+  A.revealed = !adhdSettings().recallFirst;
   A.elimUsed = false;
   A.elimNudged = false;
   A.geminiAsked = false;
@@ -888,36 +1016,68 @@ export function park() {
   return true;
 }
 
+/**
+ * Vadesi dolmuş öğrenme-adımı (dueN <= cevapSayısı) sorusunu kuyruk
+ * tükenmeden öne çeker. Rawson & Dunlosky ardışık yeniden öğrenme:
+ * aynı oturumda ~10 soru sonra geri gelmesi garanti edilir.
+ */
+function injectDueRelearn(justDoneId) {
+  if (!A || A.criterionMode || A.dueOnly) return;
+  const filterSet = A.dersler.length ? new Set(A.dersler) : null;
+  const due = dueQuestions();
+  for (const d of due) {
+    if (d.kind !== 'relearn') continue;
+    const id = d.q.id;
+    if (id === justDoneId || A.usedIds.has(id)) continue;
+    if (filterSet && !filterSet.has(d.q.subjectId)) continue;
+    const isThisRun = A.sessionMissed.has(id);
+    if (!isThisRun && (d.srs.lapses || 0) >= SRS_LEECH) continue;
+    // Bir soru araya koyarak (index 1) ardışık tekrarı önle
+    const pos = Math.min(1, A.queue.length);
+    A.queue.splice(pos, 0, d.q);
+    A.usedIds.add(id);
+    break;
+  }
+}
+
 export function next() {
   if (!A || !A.answered) return;
-  // 20 Eylül 2026: blok dolunca mola artık ekranı kapatmıyor (seans.gate
-  // kaldırıldı). Şeritte sessiz bir "Mola?" teklifi çıkar; kullanıcı isterse
-  // basar. Akışın ortasında tam ekran perde, akışı bozan şeyin kendisiydi.
   const done = A.queue.shift();
-  if (done) A.usedIds.delete(done.id);   // kuyruktan çıktı; vadesi gelince geri gelebilir
+  if (done) A.usedIds.delete(done.id);
   const lastLog = A.log[A.log.length - 1];
+  const solid = !!(lastLog && lastLog.ok && !(lastLog.conf && CONF[lastLog.conf]?.logic));
 
-  // Yanlıştan sonra aynı kuraldan kardeş soru kısa gecikmeyle geri gelir.
-  if (done && lastLog && !lastLog.ok) {
-    const r = flowReinforce(done, A.usedIds, A.scope, { dersFiltresi: A.dersler.length > 0 });
-    if (r) {
-      A.queue.splice(Math.min(FLOW_REINFORCE_DELAY, A.queue.length), 0, r);
-      A.usedIds.add(r.id);
+  if (A.criterionMode) {
+    // Ölçüt kipi: sağlam çözülmediyse birkaç soru arkaya tekrar koy
+    if (done && !solid) {
+      const pos = Math.min(3, A.queue.length);
+      A.queue.splice(pos, 0, done);
+      A.usedIds.add(done.id);
     }
+  } else {
+    // Yanlıştan sonra aynı kuraldan kardeş soru kısa gecikmeyle geri gelir.
+    if (done && lastLog && !lastLog.ok && !A.dueOnly) {
+      const r = flowReinforce(done, A.usedIds, A.scope, { dersFiltresi: A.dersler.length > 0 });
+      if (r) {
+        A.queue.splice(Math.min(FLOW_REINFORCE_DELAY, A.queue.length), 0, r);
+        A.usedIds.add(r.id);
+      }
+    }
+    injectDueRelearn(done ? done.id : null);
+    refill();
   }
 
-  refill();
-
-  // Soru bazlı sinyalleri sıfırla
   A.elimUsed = false;
   A.elimNudged = false;
   A.geminiAsked = false;
   A.geminiAskedPreAnswer = false;
   A.answered = false;
+  A.revealed = !adhdSettings().recallFirst;
   render();
 }
 
 function refill() {
+  if (!A || A.criterionMode || A.dueOnly) return;
   if (A.queue.length >= FLOW_REFILL_AT) return;
   const f = A.dersler.length
     ? flowFeedDers(FLOW_BATCH, A.dersler, A.scope, A.usedIds)
@@ -929,10 +1089,6 @@ function refill() {
 }
 
 export function isAnswered() { return !!A && A.answered; }
-
-/* nextLogic() / toggleLogic() 20 Eylül 2026'da silindi — bahis şeridiyle
-   birleştirildi (bkz. engine.js CONF notu). Pratik/deneme ekranında
-   (practice.js) bahis şeridi olmadığı için oradaki "Mantıkla Geç" duruyor. */
 
 export function toggleAttention() {
   if (!A || !A.answered) return;
@@ -951,14 +1107,21 @@ export function toggleAttention() {
 
 export function quit() {
   if (!A) return;
+  if (!A.log.length) {
+    // Hiç soru çözmeden çıkıldıysa boş "0 soru" kapanış ekranı yerine girişe dön
+    seans.end();
+    A = null;
+    stopTick();
+    lastRun = null;
+    document.body.classList.remove('in-session');
+    render();
+    return;
+  }
   finish();
 }
 
 /**
- * Sayfa kapanırken/yenilenirken yarım akışı çalışma kaydına yazar (main.js
- * pagehide). Eskiden sekmeyi kapatmak akışın özetini (süre, ders kırılımı)
- * Takip'e hiç göndermiyordu; ham cevaplar duruyor ama çalışma kaydı
- * oluşmuyordu (22 Eylül 2026).
+ * Sayfa kapanırken/yenilenirken yarım akışı çalışma kaydına yazar (main.js pagehide).
  */
 export function flushRun() {
   if (!A || !A.log.length) return;
@@ -977,17 +1140,10 @@ function finish() {
   render();
 }
 
-/**
- * Akışın özetini çalışma kaydına (Takip) yazar. practice.finalizeSession ile
- * aynı kuyruk/push yolunu kullanır; tek fark mode:'flow' ve yanlış dökümü yok.
- * Ham cevap kaydı (answers[]) zaten her cevapta recordAnswer ile güncellendi.
- */
 function finalizeRun() {
   const done = A.log;
   const ok = done.filter(r => r.ok).length;
   const durationMs = done.reduce((a, b) => a + (b.ms || 0), 0);
-  // Akışın da duvar saati vardı ama hiç kaydedilmiyordu: startedAt alanı
-  // bile yoktu, seans "soru sürelerinin toplamı" kadar sanılıyordu.
   const saat = seans.end() || {};
 
   const bySubject = {};
@@ -1004,7 +1160,7 @@ function finalizeRun() {
     endedAt: saat.endedAt || new Date().toISOString(),
     isoDate: new Date().toISOString().slice(0, 10),
     mode: 'flow',
-    label: 'Akış',
+    label: A.label || 'Akış',
     durationMinutes: Math.round(durationMs / 60000),
     wallMinutes: saat.wallMs != null ? Math.round(saat.wallMs / 60000) : null,
     activeMinutes: saat.activeMs != null ? Math.round(saat.activeMs / 60000) : Math.round(durationMs / 60000),
@@ -1012,7 +1168,6 @@ function finalizeRun() {
     idleMinutes: saat.idleMs != null ? Math.round(saat.idleMs / 60000) : null,
     focusRatio: saat.focusRatio ?? null,
     breaksTaken: saat.breaks ?? 0,
-    // odak izi (eski kayıtlarda alan yok; okuyan taraf 0 saymalı)
     escapes: saat.escapes ?? 0,
     escapeMinutes: saat.escapeMs != null ? Math.round(saat.escapeMs / 60000) : 0,
     aiTrips: saat.aiTrips ?? 0,
@@ -1045,6 +1200,9 @@ function finalizeRun() {
     openNow: hmgsMap().open,
     calib: calibration(done),
     hintN: done.filter(r => r.conf === 'hint').length,
+    elimTrapCount: done.filter(r => r.elimTrap && !r.ok).length,
+    unresolvedIds: [...A.sessionMissed],
+    criterionDone: A.criterionMode && A.queue.length === 0,
     escapes: saat.escapes ?? 0,
     escapeMs: saat.escapeMs ?? 0,
     aiTrips: saat.aiTrips ?? 0,
@@ -1052,11 +1210,8 @@ function finalizeRun() {
   };
 }
 
-/* ---------- şık / öncül eleme (görsel, cevap kaydı değil) ---------- */
+/* ---------- şık / öncül eleme ---------- */
 
-/** Cevap anındaki eleme durumu (şıklar DOM'da çizili tutulur). 26 Eylül 2026:
- *  eskiden akışta yalnız "eleme yapıldı mı" yazılıyordu; hangi şıkkın çizildiği
- *  kaybolduğu için "doğru şıkkı eledim mi" sorusu yalnız denemede ölçülebiliyordu. */
 function struckKeys() {
   return $$opts().filter(b => b.classList.contains('struck-manual') || b.classList.contains('struck-auto'))
     .map(b => b.dataset.key).filter(Boolean);
@@ -1077,8 +1232,6 @@ export function eliminateOption(key) {
     const bet = $('#akim-bet'); if (bet) bet.hidden = true;
   }
   const on = toggleOption('#view-akim', key);
-  // 25 Eylül denemesi: doğru şıkkı elediği 9 sorunun 6'sında A, B, C art arda
-  // çizilip D/E'ye gidilmişti. Üçüncü çizgide bir kez dürt, soru başına bir kez.
   if (on && !A.elimNudged && $$opts().filter(b => b.classList.contains('struck-manual')).length === 3) {
     A.elimNudged = true;
     toast('3 şık çizdin. Çizdiklerine bir kez daha bak.');
@@ -1110,9 +1263,6 @@ export function askGemini() {
     if (storeRow) { storeRow.askedGemini = true; save(); }
   }
 
-  // Bahis istemi belirler: aynı yanlış, "Eminim"de yanlış kuralın onarımını,
-  // "Mantıkla"da sıfırdan anlatımı ister. Cevaptan önce ipucu istendiyse satır
-  // zaten 'hint' olarak kaydedilir (pick()), ikinci tur konuyu tekrar anlatmaz.
   const conf = A.answered && last && last.qId === q.id ? (last.conf || null) : null;
   const built = buildGeminiPrompt(q, { answered: !!A.answered, chosen, conf });
   const msg = `${built.mode === 'hint' ? 'İpucu' : 'Analiz'} istemi kopyalandı.`;
