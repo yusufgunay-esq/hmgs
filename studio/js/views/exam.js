@@ -13,7 +13,8 @@
 import { esc, rich, richBlock, stripEmoji, splitStem, fmtClock, emptyState, $, toast } from '../ui.js';
 import { buildAlgorithmicExamSet, buildAiExamSet, getAlgorithmicExamPreview, subjectName, SUBJECTS, topicById, questionById, questionsBySubject, pastExamList, pastExamQuestions, denemeSetList, denemeSetQuestions } from '../data.js';
 import { recordAnswer, markExamAnswerAttention, save, saveExam, state, lastExam, lastAnyExam, EXAM_TOTAL, PASS_CORRECT } from '../store.js';
-import { scheduleAfterAnswer, scoreOf } from '../engine.js';
+import { scheduleAfterAnswer, scoreOf, karmaWeights } from '../engine.js';
+import { otopsi } from '../otopsi.js';
 import { premiseHTML, optionRowHTML, toggleOption, togglePremise, extractNumerals, isAutoStruck } from '../elim.js';
 import { bookLocationFor, NO_BOOK_SUBJECTS } from '../book-map.js';
 import { pushStudioQueueToDrive, getActiveToken, setActiveToken, requestSilentToken } from '../vault-client.js';
@@ -179,6 +180,8 @@ function beginExam(questions, { shortfall, label, real, stats, durationMs: custo
     answers: new Array(questions.length).fill(null),  // 'A'..'E' veya null = boş
     marked: new Set(),
     times: new Array(questions.length).fill(0),
+    // İlk işaretlenen şık: otopsi cevap değiştirmeyi bundan sayar.
+    ilk: new Array(questions.length).fill(null),
     qStart: performance.now(),
     startedAt: Date.now(),
     durationMs,
@@ -538,6 +541,7 @@ function checkQuarterCross() {
 export function pick(key) {
   if (!E || E.finished) return;
   accrueTime();
+  if (E.ilk && E.ilk[E.i] === null) E.ilk[E.i] = key;
   E.answers[E.i] = key;
   if (E.i < E.questions.length - 1) {
     E.i += 1;
@@ -650,6 +654,12 @@ export function finish(auto = false) {
   }
   accrueTime();
   stopClock();
+
+  // Otopsi için soru başına beklenen isabet: kullanıcının o dersteki Bayes
+  // isabeti, BU denemenin cevapları kaydedilmeden önce. Çeyrek düşüşü dersin
+  // zorluğundan ayırmanın tek yolu bu (kitapçık ders sırasıyla dizili).
+  let pBy = new Map();
+  try { pBy = new Map(karmaWeights().map(w => [w.id, w.pHat])); } catch { /* otopsi p'siz çalışır */ }
 
   // Her cevabı telemetriye ve SRS'e işle
   const bySubject = {};
@@ -772,6 +782,7 @@ export function finish(auto = false) {
     real: E.real,
     mini: !!E.mini,
     durationMs: Date.now() - E.startedAt,
+    limitMs: E.durationMs,
     total, correct,
     wrong: E.answers.filter((a, i) => a !== null && a !== E.questions[i].correct).length,
     blank: blanks,
@@ -800,11 +811,16 @@ export function finish(auto = false) {
       const b = chosen === null ? 'bos'
         : chosen === q.correct ? (doubt ? 'sans' : 'ok')
           : (doubt ? 'eksik' : 'kavram');
+      const ilk = E.ilk && E.ilk[i] && chosen !== null && E.ilk[i] !== chosen ? E.ilk[i] : null;
+      const p = pBy.get(q.subjectId);
       return {
         qId: q.id,
         b,
         elims: Array.from(E.elimOptions[i] || []),
-        elimPremises: Array.from(E.elimPremises[i] || [])
+        elimPremises: Array.from(E.elimPremises[i] || []),
+        ms: Math.round(E.times[i] || 0),
+        ...(Number.isFinite(p) ? { p: Math.round(p * 100) / 100 } : {}),
+        ...(ilk ? { ilk, c: q.correct } : {})
       };
     }),
     wrongIds: E.questions.filter((q, i) => E.answers[i] !== q.correct).map(q => q.id),
@@ -1006,6 +1022,9 @@ function listFor(r, f) {
     res = all.filter(e => e.b !== 'ok');
   } else if (f === 'ok') {
     res = all.filter(e => e.b === 'ok');
+  } else if (f === 'acele' || f === 'tuzak') {
+    const nos = new Set(otopsi(r)?.[f] || []);
+    res = all.filter(e => nos.has(e.no));
   } else if (f === 'dikkat') {
     // Dikkatsizlik olarak isaretlenen sorular
     res = all.filter(e => (e.row && e.row.attentionError) || (contentOf(e)?.attentionError));
@@ -1065,6 +1084,8 @@ export function setFilter(f) {
   if (!lastResult) return;
   rv.f = f; rv.pos = 0;
   paintReview();
+  // Otopsi bulgusundan gelince okuyucu ekranın altında kalıyordu.
+  if (f === 'acele' || f === 'tuzak') document.getElementById('rv-map')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 export function rvNext() { step(1); }
 export function rvPrev() { step(-1); }
@@ -1244,6 +1265,8 @@ function mapInner(r) {
       }).join('')}
     </div>
     <div class="rv-chips">
+      ${rv.f === 'acele' ? chip('acele', 'Acele', list.length, 'kavram') : ''}
+      ${rv.f === 'tuzak' ? chip('tuzak', 'Zaman tuzağı', list.length, 'eksik') : ''}
       ${chip('yanlis', 'Tüm Yanlışlar', wrongN, 'kavram')}
       ${chip('kusku', 'Kuşkulular', doubtN, 'sans')}
       ${chip('fix', 'Yanlış + Kuşkulu', fixN, '')}
@@ -1368,6 +1391,8 @@ function resultBlock(r, compact) {
 
       ${scoreHTML(r)}
 
+      ${otopsiHTML(r)}
+
       ${r.shortfall && r.shortfall.length ? `<div class="trap" style="margin-top:1rem"><div class="lbl">Havuz eksiği</div>
         <p>Bu deneme gerçek dağılımı tam kuramadı: ${r.shortfall.map(s => `${esc(s.subject)} ${s.got}/${s.want}`).join(', ')}.
         Net, eksik dersler yüzünden olduğundan farklı okunabilir.</p></div>` : ''}
@@ -1390,6 +1415,34 @@ function resultBlock(r, compact) {
         <button class="btn btn-2" data-act="exam-export-stats">Takip uygulamasına aktar</button>
       </div>
     </div>`;
+}
+
+/**
+ * Deneme otopsisi: dört çeyrek ve en fazla iki bulgu (otopsi.js). Bulgu
+ * yoksa yalnız çeyrek şeridi çıkar; ayrıntı (süre bantları) çekmecede.
+ */
+function otopsiHTML(r) {
+  const o = otopsi(r);
+  if (!o || !o.ceyrek.length) return '';
+  const pct = x => x === null ? '–' : '%' + Math.round(x * 100);
+  const cells = o.ceyrek.map(c => {
+    const t = c.beklenen !== null ? `Kendi ders isabetinle beklenen ~${Math.round(c.beklenen)} doğru, ${c.ok} yaptın` : '';
+    return `<div class="ot-q${c.dusuk ? ' low' : ''}" title="${esc(t)}">
+      <span class="ot-q-r">${c.bas}-${c.son}</span>
+      <span class="ot-q-v">${pct(c.acc)}</span>
+      ${c.dk !== null ? `<span class="ot-q-d">${Math.round(c.dk)} dk</span>` : ''}
+    </div>`;
+  }).join('');
+  const bul = o.bulgular.map(b => b.f
+    ? `<button class="ot-b" data-act="exam-filter" data-f="${b.f}">${esc(b.metin)} <span class="ot-b-go">Göster</span></button>`
+    : `<p class="ot-b">${esc(b.metin)}</p>`).join('');
+  const bant = o.bantlar ? o.bantlar.filter(x => x.n).map(x => `${x.ad} ${pct(x.acc)} (${x.n})`).join(' · ') : '';
+  return `
+    <section class="ot">
+      <div class="ot-strip">${cells}</div>
+      ${bul}
+      ${bant ? `<p class="ot-bant" title="Süreye göre isabet, boşlar hariç">${esc(bant)}</p>` : ''}
+    </section>`;
 }
 
 /** Dökümü saklanan soru kaydından şık metnini çözer. */
