@@ -5546,6 +5546,8 @@ function convertPendingStudioExams(pending) {
 
     pending.forEach(ex => {
         if (!ex || !ex.id) return;
+        // Mini deneme (30 soru) prova; deneme listesine ve net grafiğine girmez.
+        if (ex.mini) return;
         const existing = denemeler.find(d => d.studioExamId === ex.id);
         if (existing) {
             const newNet = Number(ex.net) || 0;
