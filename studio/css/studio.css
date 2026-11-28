@@ -3061,6 +3061,21 @@ button.rv-stat.clickable:hover {
 .rv-tables > summary::before { content: '+'; display: inline-block; width: 1rem; color: var(--ink-3); }
 .rv-tables[open] > summary::before { content: '–'; }
 
+/* ---------- deneme otopsisi (otopsi.js): dört çeyrek + en fazla iki bulgu ---------- */
+.ot { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.ot-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+.ot-q { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.6rem 0.75rem; border-radius: var(--r-m, 10px); background: var(--bg-sunk); font-variant-numeric: tabular-nums; }
+.ot-q-r { font-size: 0.72rem; color: var(--ink-3); }
+.ot-q-v { font-size: 1.15rem; font-weight: 650; color: var(--ink); }
+.ot-q-d { font-size: 0.72rem; color: var(--ink-3); }
+.ot-q.low { background: var(--warn-soft); }
+.ot-q.low .ot-q-v { color: var(--warn); }
+.ot-b { margin: 0; font: inherit; font-size: 0.9rem; color: var(--ink-2); text-align: left; background: none; border: 0; padding: 0; line-height: 1.45; }
+button.ot-b { cursor: pointer; }
+button.ot-b:hover .ot-b-go, button.ot-b:focus-visible .ot-b-go { text-decoration: underline; }
+.ot-b-go { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.ot-bant { margin: 0; font-size: 0.78rem; color: var(--ink-3); }
+
 @media (max-width: 640px) {
   .rv-score { padding: 1.2rem; gap: 1.2rem; }
   .rv-net { font-size: 2.8rem; }
