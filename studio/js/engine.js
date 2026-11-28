@@ -15,7 +15,7 @@
 
 import { state, TARGET_SEC, PASS_CORRECT, daysLeft, answersToday, lastExam, lastAnyExam, todayKey, EXAM_DATE } from './store.js';
 import { SUBJECTS, questionsOf, questionById, topicsOf, topicById, questionsOfTopic, shuffle, tierOf, TIER_REAL, TIER_DENEME, TIER_AI, TIER_ADV, aiModelRank } from './data.js';
-import { fsrsNext, fsrsR, fsrsInitD } from './fsrs.js';
+import { fsrsNext, fsrsR, fsrsInitD, fsrsInterval } from './fsrs.js';
 
 /* MEMORY MODEL SWITCH. 'v4' = hand-tuned exponential model below.
    'fsrs' = FSRS-6 (fsrs.js, default weights): power forgetting curve,
@@ -111,6 +111,12 @@ export const SRS_LOGIC_KEEP = 0.5;
 export const SRS_S_MAX = 365;
 /** Aralık bu hatırlama olasılığına göre kurulur. */
 export const SRS_TARGET_R = 0.9;
+/** FSRS desired retention (Anki 'desired retention'). Measured 28 Nov 2026
+ *  (sim.mjs, 3 seeds, exponential and power-curve students, 40 and 60/day):
+ *  0.90 is the minimax-regret choice, never more than 2.3 points behind the
+ *  best setting; 0.80 / 0.85 lose up to 9, 0.95 up to 4. Lower retention only
+ *  wins for an exponential student at 40/day (frees slots for unseen items). */
+export const SRS_FSRS_R = 0.9;
 /** Kalibrasyon önseli (kaç yoklama ağırlığında) ve çarpan sınırları. */
 export const SRS_CAL_PRIOR = 30;
 export const SRS_CAL_MIN = 0.6;
@@ -227,9 +233,10 @@ function planla(cur, stab, now) {
   return planlaGun(cur, Math.max(1, Math.round(cur.stab * srsKalibrasyon().carpan)), now);
 }
 
-/** FSRS: stability is stored unrounded; at 90 % target the interval is S itself. */
+/** FSRS: stability is stored unrounded; interval = days until R falls to the
+ *  target (at 90 % that is S itself). */
 function planlaFsrs(cur, now) {
-  return planlaGun(cur, Math.max(1, Math.round(Math.min(SRS_S_MAX, cur.stab))), now);
+  return planlaGun(cur, Math.min(SRS_S_MAX, fsrsInterval(cur.stab, SRS_FSRS_R)), now);
 }
 
 function planlaGun(cur, gun, now) {
