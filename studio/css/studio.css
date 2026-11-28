@@ -229,22 +229,6 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   height: 1rem;
 }
 
-/* Sayfa dışı bağlantılar (Arşiv Röntgeni, Portal): renkli hap değil, sessiz
-   metin. 23 Kasım 2026 minimalizm turu: üst çubukta göz yalnız sekmeye gitsin. */
-.nav-portal-badge {
-  text-decoration: none;
-  font-size: 0.78rem;
-  font-weight: 500;
-  color: var(--ink-3);
-  padding: 0.4rem 0.3rem;
-  display: inline-flex;
-  align-items: center;
-  line-height: 1;
-  white-space: nowrap;
-  transition: color 0.15s ease;
-}
-.nav-portal-badge:hover { color: var(--ink); }
-
 /* ---------- YERLEŞİM ---------- */
 main { padding: 2.25rem 1.5rem 6rem; }
 .wrap { max-width: 62rem; margin: 0 auto; }
@@ -274,14 +258,7 @@ p.page-sub { color: var(--ink-2); font-size: 0.9rem; margin-bottom: 1.75rem; }
 .hero {
   background: var(--bg-raise); border: 1px solid var(--line);
   border-radius: var(--r-l); padding: 2rem; box-shadow: var(--shadow);
-  position: relative; overflow: hidden;
-}
-.hero::before {
-  content: ''; position: absolute; inset: 0 0 auto 0; height: 3px;
-  background: linear-gradient(90deg, var(--accent), rgba(32, 54, 86, 0.25));
-}
-[data-theme="dark"] .hero::before {
-  background: linear-gradient(90deg, var(--accent), rgba(118, 151, 194, 0.25));
+  position: relative;
 }
 .hero-kicker {
   font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
@@ -2363,11 +2340,6 @@ table.tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
     font-size: 0.78rem;
     white-space: nowrap;
   }
-  .nav-portal-badge {
-    padding: 0.32rem 0.5rem;
-    font-size: 0.72rem;
-    white-space: nowrap;
-  }
   .countdown {
     padding: 0.28rem 0.55rem;
     font-size: 0.72rem;
@@ -2740,20 +2712,7 @@ body.molada { overflow: hidden; }
 .akim-map-mini-n { font-variant-numeric: tabular-nums; color: var(--ink-3); white-space: nowrap; }
 .akim-map-mini-n b { color: var(--ok); font-weight: 700; }
 
-/* geri bildirim içi kapalı çekmece (Sınav radarı) ve tek satır künye */
-.akim-fold { margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
-.akim-fold > summary {
-  list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 0.55rem;
-  min-height: 1.5rem; width: fit-content;
-}
-.akim-fold > summary::-webkit-details-marker { display: none; }
-.akim-fold > summary::after {
-  content: '+'; font-size: 0.82rem; color: var(--ink-3); transition: transform 0.2s ease;
-}
-.akim-fold[open] > summary::after { transform: rotate(45deg); }
-.akim-fold-body { margin-top: 0.65rem; }
-.akim-fold-body .radar-wrap { margin-top: 0; }
-
+/* geri bildirim: tek satır künye */
 .fb-meta-inline {
   margin-top: 0.85rem; padding-top: 0.7rem; border-top: 1px solid var(--line);
   font-size: 0.76rem; line-height: 1.5; color: var(--ink-3);
@@ -3159,163 +3118,6 @@ button.rv-stat.clickable:hover {
 .rota-row.now .rota-count { color: var(--accent-ink); font-weight: 600; }
 .rota-act:empty { display: none; }
 .rota-foot { font-size: 0.76rem; color: var(--ink-3); margin-top: 0.85rem; line-height: 1.5; }
-
-/* ---------- ÇIKMIŞ SINAV RADARI VE KURTARMA TÜYOSU ----------
-   İki kolonlu, mat, dingin Apple standardında modüler kart ızgarası.
-   Açık ve karanlık temada kusursuz kontrast ve sıfır yapay ışıltı. */
-.radar-wrap {
-  margin: 0.95rem 0 0.5rem;
-  padding: 0.9rem 1.05rem 1rem;
-  background: var(--bg-sunk);
-  border: 1px solid var(--line);
-  border-radius: var(--r-m);
-}
-.radar-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--line);
-}
-.radar-title-group {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  flex-wrap: wrap;
-}
-.radar-title {
-  font-size: 0.73rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-.radar-badge {
-  font-size: 0.69rem;
-  font-weight: 500;
-  padding: 0.15rem 0.5rem;
-  background: var(--bg-raise);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  color: var(--ink-2);
-}
-.radar-status {
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: var(--ink-2);
-  white-space: nowrap;
-}
-.radar-status.fast,
-.radar-status.marked {
-  color: var(--warn);
-}
-.radar-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-  gap: 0.8rem;
-}
-.radar-card {
-  padding: 0.85rem 0.95rem;
-  background: var(--bg-raise);
-  border: 1px solid var(--line);
-  border-radius: var(--r-s);
-  display: flex;
-  flex-direction: column;
-}
-.radar-card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.5rem;
-  margin-bottom: 0.4rem;
-}
-.radar-card-title {
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--ink);
-}
-.radar-card-meta {
-  font-size: 0.71rem;
-  font-weight: 500;
-  color: var(--ink-3);
-  white-space: nowrap;
-}
-.radar-card-meta b {
-  color: var(--ink-2);
-  font-weight: 600;
-}
-.radar-notes {
-  display: grid;
-  gap: 0.6rem;
-}
-.radar-trap {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.9rem;
-  font-size: 0.82rem;
-  line-height: 1.48;
-}
-.radar-trap em {
-  display: block;
-  font-style: normal;
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  margin-bottom: 0.15rem;
-}
-.radar-trap-y {
-  color: var(--ink-2);
-  text-decoration: line-through;
-  text-decoration-color: var(--line-strong);
-  text-decoration-thickness: 1px;
-}
-.radar-trap-y em { color: var(--ink-3); text-decoration: none; }
-.radar-trap-d { color: var(--ink); font-weight: 500; }
-.radar-trap-d em { color: var(--ok); }
-.radar-num {
-  display: flex;
-  align-items: baseline;
-  gap: 0.6rem;
-  font-size: 0.82rem;
-  line-height: 1.45;
-  color: var(--ink-2);
-}
-.radar-num b {
-  flex: none;
-  font-weight: 700;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-.radar-card-desc b { color: var(--ink); font-weight: 600; }
-.radar-card-desc {
-  margin: 0;
-  font-size: 0.82rem;
-  line-height: 1.48;
-  color: var(--ink-2);
-}
-
-@media (max-width: 640px) {
-  .radar-wrap {
-    padding: 0.8rem 0.85rem 0.9rem;
-  }
-  .radar-grid {
-    grid-template-columns: 1fr;
-    gap: 0.65rem;
-  }
-  .radar-trap {
-    grid-template-columns: 1fr;
-    gap: 0.45rem;
-  }
-  .radar-head {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.35rem;
-  }
-}
-
 
 /* ==========================================================================
    KONULAR · SADE OKUMA (26 Eylül 2026)
@@ -4062,4 +3864,131 @@ button.akim-round:hover {
   .ipucu-panel { padding: 0.7rem 0.8rem; margin-bottom: 0.8rem; }
   .ipucu-row { grid-template-columns: 1fr; gap: 0.1rem; font-size: 0.88rem; }
   .ipucu-ai-link .kbd, .ipucu-more-btn .kbd { display: none; }
+}
+
+/* ==========================================================================
+   5 SEKME MİMARİSİ: ÖĞREN ALT ŞERİDİ, DENEME 2'Lİ KART & İLERLEME EYLEMİ
+   ========================================================================== */
+[data-theme="dark"] .btn:not(.btn-2) {
+  color: #121316;
+}
+
+.ogren-bar {
+  margin: 0 0 1.25rem;
+}
+.ogren-bar[hidden] { display: none; }
+.ogren-bar-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--bg-sunk);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.ogren-tab {
+  padding: 0.48rem 0.95rem;
+  border-radius: 9px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+.ogren-tab:hover { color: var(--ink); }
+.ogren-tab.on,
+.ogren-tab[aria-selected="true"] {
+  background: var(--bg-raise);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+[data-theme="dark"] .ogren-tab.on,
+[data-theme="dark"] .ogren-tab[aria-selected="true"] {
+  background: var(--bg-hover);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.exam-hero-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-top: 1.25rem;
+}
+.exam-hero-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.35rem;
+}
+.exam-hero-title {
+  font-size: 1.08rem;
+  font-weight: 700;
+  margin: 0 0 0.2rem;
+  color: var(--ink);
+}
+.exam-hero-sub {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--ink-2);
+}
+.exam-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.prog-leak-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.42rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.prog-leak-row:last-child { border-bottom: none; }
+.prog-leak-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+.prog-fix-btn {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.78rem;
+}
+.prog-subjects-fold {
+  margin-top: 1.5rem;
+}
+
+@media (max-width: 760px) {
+  .ogren-bar { margin-bottom: 1rem; }
+  .ogren-bar-inner {
+    display: flex;
+    width: 100%;
+  }
+  .ogren-tab {
+    flex: 1 1 0;
+    text-align: center;
+    padding: 0.52rem 0.4rem;
+    font-size: 0.8rem;
+  }
+  .exam-hero-grid {
+    grid-template-columns: 1fr;
+  }
+  .exam-hero-card {
+    padding: 1.05rem 1.1rem;
+  }
+  /* Telefonda ad + künye iki satır, net ve düğme sağda aynı satırda kalır.
+     Eskiden satır kırılıyor, her ders üç satır yiyordu. */
+  .prog-leak-row > div:first-child .hint {
+    display: block;
+    margin-left: 0 !important;
+    margin-top: 0.1rem;
+  }
 }
