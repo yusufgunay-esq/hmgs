@@ -9,9 +9,9 @@
 import { esc } from '../ui.js';
 import { DERSLER, SINAV, TAKTIK, ZAMAN } from '../notlar-data.js';
 import { HAP } from '../hap-data.js';
-import { state, save, todayKey } from '../store.js';
+import { hapTaze, hapKaydet, hapVade, todayKey } from '../store.js';
 
-const ui = { mod: 'oku', ders: null, hd: null, gizli: false, acik: new Set(), ac: new Set() };
+const ui = { mod: 'oku', ders: null, hd: null, gizli: false, acik: new Set(), ac: new Set(), goster: new Set(), tekrar: new Set() };
 let bagli = false;
 
 const host = () => document.getElementById('view-notlar');
@@ -19,13 +19,25 @@ const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const ara = d => `${d.aralik[0]}–${d.aralik[1]}`;
 const MAX = Math.max(...DERSLER.map(d => d.soru));
 
-/* ---------- okuma kartları: okundu kaydı ---------- */
-const okuKaydi = () => { const S = state(); if (!S.hap || typeof S.hap !== 'object') S.hap = {}; return S.hap; };
-const okundu = id => !!okuKaydi()[id];
+/* ---------- sınav kartları: önce hatırla, sonra aç ----------
+   Kart okunmaz, hatırlanır (28 Kasım 2026). Kalın yazılan çekirdek boşluk olur;
+   kişi boşluğu zihninde doldurur, sonra açar ve kendini puanlar. Hatırlanan
+   kart 3-8-20-45 gün sonra geri gelir (store.js hapTaze). Gerekçe: yeniden
+   okuma düşük fayda, kendini sınama + aralıklı tekrar en yüksek fayda
+   (Dunlosky vd. 2013; Rawson & Dunlosky, aralıklı yeniden öğrenme). */
+const okundu = id => hapTaze(id);
 export function hapDurum() {
-  const k = okuKaydi();
-  return { toplam: HAP.length, okunan: HAP.filter(h => k[h.id]).length };
+  return { toplam: HAP.length, okunan: HAP.filter(h => hapTaze(h.id)).length };
 }
+/** Kalın çekirdeği boşluğa çevirir; boşluğa dokununca yalnız o açılır. */
+const bosluklu = s => esc(s).replace(/\*\*(.+?)\*\*/g,
+  (_, g) => `<button type="button" class="hp-gap" data-na="hp-gap" aria-label="Boşluğu aç">${g}</button>`);
+const gunSonra = id => {
+  const v = hapVade(id);
+  if (!v) return '';
+  const g = Math.round((Date.parse(v) - Date.parse(todayKey())) / 864e5);
+  return g > 0 ? `${g} gün sonra yeniden sorulur` : '';
+};
 
 function seg() {
   const b = (k, t) => `<button data-na="mod" data-k="${k}" aria-pressed="${ui.mod === k}">${t}</button>`;
@@ -54,15 +66,36 @@ function aktifDers() {
 
 function hapKart(h) {
   const ok = okundu(h.id);
-  const acik = !ok || ui.ac.has(h.id);
-  return `<article class="hp-card${ok ? ' is-read' : ''}${acik ? '' : ' is-folded'}" id="hp-${h.id}">
-    <button class="hp-head" data-na="hp-ac" data-id="${h.id}" ${ok ? '' : 'tabindex="-1"'}>
+  const bas = `<button class="hp-head" data-na="hp-ac" data-id="${h.id}" ${ok ? '' : 'tabindex="-1"'}>
       <span class="hp-title">${esc(h.k)}</span>
       <span class="hp-f">${esc(h.f)}</span>
-    </button>
-    ${acik ? `<ul class="hp-list">${h.m.map(x => `<li>${md(x)}</li>`).join('')}</ul>
-    ${h.t ? `<p class="hp-trap"><span>Tuzak</span>${md(h.t)}</p>` : ''}` : ''}
-    <button class="hp-done" data-na="hp-ok" data-id="${h.id}" aria-pressed="${ok}">${ok ? TIK : ''}${ok ? 'Okundu' : 'Okudum'}</button>
+    </button>`;
+  const tuzak = h.t ? `<p class="hp-trap"><span>Tuzak</span>${md(h.t)}</p>` : '';
+
+  // Hazır kart: katlı durur, başlığa dokununca açık hâliyle okunur.
+  if (ok) {
+    const acik = ui.ac.has(h.id);
+    return `<article class="hp-card is-read${acik ? '' : ' is-folded'}" id="hp-${h.id}">
+      ${bas}
+      ${acik ? `<ul class="hp-list">${h.m.map(x => `<li>${md(x)}</li>`).join('')}</ul>${tuzak}` : ''}
+      <button class="hp-done" data-na="hp-geri" data-id="${h.id}" aria-pressed="true" title="${esc(gunSonra(h.id) || 'Hazır')} · dokununca bugün yeniden sorulur">${TIK}Hazır</button>
+    </article>`;
+  }
+
+  // Sırası gelen kart: boşluklar kapalı; Göster'den sonra kişi kendini puanlar.
+  const acik = ui.goster.has(h.id);
+  const tekrar = ui.tekrar.has(h.id);
+  return `<article class="hp-card is-due${acik ? ' is-open' : ''}" id="hp-${h.id}">
+    ${bas}
+    <ul class="hp-list">${h.m.map(x => `<li>${acik ? md(x) : bosluklu(x)}</li>`).join('')}</ul>
+    ${acik ? tuzak : ''}
+    <div class="hp-acts">
+      ${tekrar && !acik ? '<span class="hp-again">Bir kez daha</span>' : ''}
+      ${acik
+        ? `<button class="hp-btn hp-miss" data-na="hp-bilemedim" data-id="${h.id}">Bilemedim</button>
+           <button class="hp-btn hp-hit" data-na="hp-bildim" data-id="${h.id}">${TIK}Hatırladım</button>`
+        : `<button class="hp-btn hp-show" data-na="hp-goster" data-id="${h.id}">Göster</button>`}
+    </div>
   </article>`;
 }
 
@@ -83,7 +116,7 @@ function rehber(aktif) {
   }).join('');
   return `<nav class="hp-rail" aria-label="Dersler">
     <div class="hp-rail-top">
-      <span class="hp-rail-t"><b>${okunan}</b> / ${toplam}</span>
+      <span class="hp-rail-t"><b>${okunan}</b> / ${toplam} hazır</span>
       <span class="hp-prog-bar"><i style="width:${Math.round((okunan / toplam) * 100)}%"></i></span>
     </div>
     <ol class="hp-toc">${satir}</ol>
@@ -100,8 +133,8 @@ function oku() {
   const sonrakiEksik = OKU_DERS.slice(i + 1).find(x => dersSayac(x.id).ok < dersSayac(x.id).n)
     || OKU_DERS.slice(0, i).find(x => dersSayac(x.id).ok < dersSayac(x.id).n);
   const bitis = okunan === toplam
-    ? '<p class="hp-end-t">Bütün kartlar okundu. Sayılar sekmesinde "Kendini sına" ile son bir tur at.</p>'
-    : tam ? `<p class="hp-end-t">${esc(KISA[id] || d.ad)} bitti.</p>` : '';
+    ? '<p class="hp-end-t">Bütün kartlar hazır. Sırası gelen kart burada yeniden açılır.</p>'
+    : tam ? `<p class="hp-end-t">${esc(KISA[id] || d.ad)} hazır.</p>` : '';
   const ileri = tam && sonrakiEksik && sonrakiEksik !== snr ? sonrakiEksik : snr;
   return `<div class="hp-wrap">
     ${rehber(id)}
@@ -109,7 +142,7 @@ function oku() {
       <header class="hp-dh">
         <p class="nt-eyebrow">Soru ${ara(d)} · ${d.soru} soru</p>
         <h2 class="hp-dt">${esc(d.ad)}</h2>
-        <p class="hp-dm">${n} kart${ok ? ` · ${ok} okundu` : ''}</p>
+        <p class="hp-dm">${n} kart${ok ? ` · ${ok} hazır` : ''}</p>
       </header>
       <div class="hp-grid">${dersKart(id).map(hapKart).join('')}</div>
       <footer class="hp-end${tam ? ' is-cue' : ''}" id="hp-end">
@@ -138,10 +171,10 @@ export function openHap() { ui.mod = 'oku'; ui.ders = null; ui.hd = null; }
 
 function bas() {
   return `<header class="nt-head">
-    <p class="nt-eyebrow">Son okuma</p>
-    <h1 class="nt-title">Notlar</h1>
+    ${ui.mod === 'oku' ? '' : '<p class="nt-eyebrow">Son okuma</p>'}
+    <h1 class="nt-title">Sınav kartları</h1>
     <p class="nt-sub">${ui.mod === 'oku'
-      ? 'Dört sınavın en çok sorduğu konular, sınav sırasıyla.'
+      ? 'Önce boşlukları zihninde doldur, sonra aç.'
       : 'Dört sınav, 460 soru. Ne çıkıyor, nerede tuzak var, hangi sayı sorulur.'}</p>
     ${seg()}
   </header>`;
@@ -305,20 +338,37 @@ function tikla(e) {
   else if (na === 'ders') { ui.mod = 'dersler'; ui.ders = el.dataset.id; ciz(); window.scrollTo({ top: 0 }); }
   else if (na === 'geri') { ui.ders = null; ciz(); window.scrollTo({ top: 0 }); }
   else if (na === 'gizle') { ui.gizli = !ui.gizli; ui.acik.clear(); ciz(); }
-  else if (na === 'hp-ok') {
-    const id = el.dataset.id, k = okuKaydi();
-    if (k[id]) delete k[id]; else k[id] = todayKey();
-    ui.ac.delete(id);
-    save();
-    const simdi = !!k[id];
+  else if (na === 'hp-gap') {
+    // Tek boşluğu aç; kartta kapalı boşluk kalmadıysa kart açılmış sayılır.
+    el.classList.add('is-open');
+    const kart = el.closest('.hp-card');
+    if (kart && !kart.querySelector('.hp-gap:not(.is-open)')) {
+      ui.goster.add(kart.id.slice(3));
+      ciz();
+    }
+  }
+  else if (na === 'hp-goster') { ui.goster.add(el.dataset.id); ciz(); }
+  else if (na === 'hp-bildim' || na === 'hp-bilemedim') {
+    const id = el.dataset.id, bildi = na === 'hp-bildim';
+    hapKaydet(id, bildi);
+    ui.goster.delete(id);
+    if (bildi) ui.tekrar.delete(id); else ui.tekrar.add(id);
     const d = HAP.find(x => x.id === id)?.d;
     ui.hd = d || ui.hd;
     ciz();
-    if (simdi) {
-      const sonraki = dersKart(d).find(x => !okundu(x.id));
-      const hedef = document.getElementById(sonraki ? 'hp-' + sonraki.id : 'hp-end');
-      if (hedef) hedef.scrollIntoView({ behavior: 'smooth', block: sonraki ? 'start' : 'center' });
-    }
+    // Sıradaki kart: bundan sonraki ilk açık kart, yoksa baştan. Bilemediğin
+    // kart dersin sonunda yeniden önüne gelir (hatırlayana kadar sına).
+    const kartlar = dersKart(d);
+    const i = kartlar.findIndex(x => x.id === id);
+    const sonraki = kartlar.slice(i + 1).find(x => !okundu(x.id))
+      || kartlar.slice(0, i).find(x => !okundu(x.id));
+    const hedef = document.getElementById(sonraki ? 'hp-' + sonraki.id : (bildi ? 'hp-end' : 'hp-' + id));
+    if (hedef) hedef.scrollIntoView({ behavior: 'smooth', block: sonraki ? 'start' : 'center' });
+  }
+  else if (na === 'hp-geri') {
+    hapKaydet(el.dataset.id, false);
+    ui.ac.delete(el.dataset.id);
+    ciz();
   }
   else if (na === 'hp-ac') {
     const id = el.dataset.id;
