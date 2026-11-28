@@ -16,6 +16,7 @@ import * as seans from '../seans.js';
 import { scheduleAfterAnswer, reScheduleAsLogic, dueQuestions, unseenQuestions, buildKarmaSet, buildDeadlinesSet, CONF } from '../engine.js';
 import { premiseHTML, optionRowHTML, toggleOption, togglePremise } from '../elim.js';
 import { kuralButtonHTML } from '../kural.js';
+import { buildHints, hintPanelHTML, applyHintEliminations } from '../ipucu.js';
 import { pushStudioQueueToDrive, getActiveToken, setActiveToken, requestSilentToken } from '../vault-client.js';
 import { tuyoSec, kurtarmaRadariHTML } from '../tuyolar.js';
 import {
@@ -196,6 +197,9 @@ export function startSession(opts = {}) {
     summarySaved: false,
     // Soru bazlı davranış sinyalleri — her soru geçişinde sıfırlanır
     elimUsed: false,
+    hintLevel: 0,
+    hintPack: null,
+    hintHidden: false,
     geminiAsked: false,
     // Cevap VERİLMEDEN Gemini'ye sorulduysa ipucu alındı → SRS logicGuess gibi davranır
     geminiAskedPreAnswer: false
@@ -366,6 +370,7 @@ export function render() {
             ${premiseHTML(premise)}
             ${negativeBannerHTML(ask)}
             <div class="q-ask">${enhanceAskHTML(ask, rich)}</div>
+            <div id="pr-hint-slot"></div>
             <div class="opts" id="opts">
               ${q.options.map(o => optionRowHTML(o, { pickAct: 'practice-arm' })).join('')}
             </div>
@@ -391,11 +396,12 @@ export function render() {
 
           <div class="q-main-foot" id="q-actions">
             ${S.questions.length - S.i > 1 ? `<button class="btn btn-2 btn-s" data-act="practice-park" title="Bu soruyu boş bırakmadan setin arkasına bırak (P)">Sonraya bırak <span class="kbd">P</span></button>` : ''}
+            <button class="btn btn-2 btn-s" data-act="practice-hint" title="Uygulama içi 3 kademeli ipucu: çerçeve, 2 şık eleme ve kural (H)">İpucu <span class="kbd">H</span></button>
             <button class="btn btn-2 btn-s" data-act="dontknow">Bilmiyorum · çözümü göster</button>
             <button class="btn btn-2 btn-s" data-act="ask-gemini" title="Soruyu ve beş şıkkı ipucu istemi olarak kopyalar — doğru şık gönderilmez (G)">İpucu İste <span class="kbd">G</span></button>
             <button class="q-quit-link" data-act="quit">Seansı bitir</button>
             <span class="hint">
-              <span class="kbd">A</span>–<span class="kbd">E</span> seç · <span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> bahis · <span class="kbd">P</span> park · <span class="kbd">F</span> odak · <span class="kbd">G</span> yapay zeka
+              <span class="kbd">A</span>–<span class="kbd">E</span> seç · <span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> bahis · <span class="kbd">H</span> ipucu · <span class="kbd">P</span> park · <span class="kbd">F</span> odak · <span class="kbd">G</span> yapay zeka
             </span>
           </div>
           ${topic ? `<p class="hint q-topic-hint">Bağlı konu: ${esc(topic.title)}</p>` : ''}
@@ -570,6 +576,8 @@ export function dontKnow() {
 
 function paintResult(q, chosen, row, sched, ms) {
   const sec = ms / 1000;
+  const hSlot = $('#pr-hint-slot');
+  if (hSlot) hSlot.innerHTML = '';
   $$opts().forEach(b => {
     b.classList.add('done');
     const k = b.dataset.key;
@@ -764,6 +772,44 @@ export function eliminatePremise(numeral) {
   togglePremise('#view-practice', numeral);
 }
 
+const PR_HINT_ACTS = { stepAct: 'practice-hint', closeAct: 'practice-hint-close', aiAct: 'ask-gemini' };
+
+export function stepHint() {
+  if (!S || S.answered) return 0;
+  const q = S.questions[S.i];
+  if (!q) return 0;
+  if (!S.hintPack) {
+    const struck = $$opts().filter(b => b.classList.contains('struck-manual') || b.classList.contains('struck-auto')).map(b => b.dataset.key);
+    S.hintPack = buildHints(q, struck);
+  }
+  if (S.hintHidden) {
+    S.hintHidden = false;
+  } else if (S.hintLevel < 3) {
+    S.hintLevel += 1;
+  }
+  if (S.hintLevel >= 2) {
+    const elim = S.hintPack.l2.eliminate || [];
+    applyHintEliminations('#view-practice', elim);
+    if (S.armed && elim.includes(S.armed)) {
+      S.armed = null;
+      $$opts().forEach(b => b.classList.remove('armed'));
+      const bet = $('#pr-bet'); if (bet) bet.hidden = true;
+    }
+  }
+  S.geminiAskedPreAnswer = true;
+  paintBet();
+  const slot = $('#pr-hint-slot');
+  if (slot) slot.innerHTML = hintPanelHTML(S.hintPack, S.hintLevel, PR_HINT_ACTS);
+  return S.hintLevel;
+}
+
+export function closeHint() {
+  if (!S) return;
+  S.hintHidden = true;
+  const slot = $('#pr-hint-slot');
+  if (slot) slot.innerHTML = '';
+}
+
 export function next() {
   if (!S) return;
   if (!S.answered) return;
@@ -774,6 +820,9 @@ export function next() {
   // Yeni soru için soru bazlı sinyalleri sıfırla
   S.armed = null;
   S.elimUsed = false;
+  S.hintLevel = 0;
+  S.hintPack = null;
+  S.hintHidden = false;
   S.geminiAsked = false;
   S.geminiAskedPreAnswer = false;
   render();
