@@ -27,6 +27,7 @@ export const ADHD_DEFAULTS = Object.freeze({
   softBreakMin: 3,      // Kısa nefes molası süresi (dk)
   compactFeedback: true,// Önce 2 satırlık öz, D ile tam açıklama
   focusRail: false,     // Cümle odak rayı (F tuşuyla aç/kapa)
+  recallFirst: false,   // Önce düşün: şıklar gizli başlar, örtük hatırlama (R tuşu)
   cleanToday: true      // Bugün ekranında sade tek-karar düzeni
 });
 
@@ -45,6 +46,7 @@ export function adhdSettings() {
     softBreakMin,
     compactFeedback: raw.compactFeedback !== false,
     focusRail: !!raw.focusRail,
+    recallFirst: !!raw.recallFirst,
     cleanToday: raw.cleanToday !== false,
     dailyMin
   };
@@ -60,7 +62,7 @@ export function updateAdhdSettings(patch = {}) {
 
 /* ---------- 1. TERS KÖK KALKANI ---------- */
 
-const NEG_TR = /(?:^|[^\p{L}])(değildir|yanlıştır|söylenemez|çıkarılamaz|olamaz|beklenmez|gerekmez|bulunmaz|yer\s+almaz|kapsamaz|dahil\s+değildir|sayılmaz|geçersizdir|istisna(?:sı|sıdır|larından)?|hangisi\s+hariç|hangileri\s+yanlış|doğru\s+değildir|uygun\s+değildir|mümkün\s+değildir|verilemez|yapılamaz|istenemez|açılamaz)(?=$|[^\p{L}])/iu;
+const NEG_TR = /(?:^|[^\p{L}])(değildir|yanlıştır|söylenemez|çıkarılamaz|olamaz|beklenmez|gerekmez|bulunmaz|bulunmamaktadır|yer\s+almaz|yer\s+verilmez|kapsamaz|dahil\s+değildir|dâhil\s+değildir|dâhil\s+edilmez|dahil\s+edilmez|sayılmaz|sayılamaz|sayılmamıştır|geçersizdir|istisna(?:sı|sıdır|larından)?|hangisi\s+hariç|hangileri\s+yanlış|doğru\s+değildir|uygun\s+değildir|mümkün\s+değildir|verilemez|verilmez|yapılamaz|yapılmaz|istenemez|açılamaz|edilemez|edilmez|aranmaz|girmez|almaz|etmez|gösterilmez|uygulanmaz|bağlamaz|doğurmaz|oluşturmaz|değerlendirilemez|ileri\s+sürülemez|yararlanamaz|kullanılamaz|kurulamaz|olmamıştır)(?=$|[^\p{L}])/iu;
 const NEG_EN = /\b(NOT|EXCEPT|FALSE|LEAST|UNTRUE|INCORRECT|cannot\s+be\s+inferred|does\s+not|is\s+not\s+(?:true|mentioned|stated|supported))\b/;
 
 /**
@@ -153,7 +155,8 @@ export function splitSentences(plainText) {
 }
 
 // HTML etiketlerinin içindeki metin düğümlerine dokunmadan hukuk/süre çapalarını vurgular.
-const ANCHOR_RE = /(\b\d+(?:[.,]\d+)?\s*(?:gün(?:lük)?|hafta(?:lık)?|ay(?:lık)?|yıl(?:lık)?|saat(?:lik)?|TL|lira|bin|milyon|kat(?:ı)?)\b|\b\d+\/\d+\b|%\s*\d+(?:[.,]\d+)?|\b(?:kesin\s+süre|hak\s+düşürücü(?:\s+süre)?|zamanaşımı|salt\s+çoğunluk|nitelikli\s+çoğunluk|oybirliği|en\s+az|en\s+çok|en\s+geç|en\s+erken)\b)/giu;
+// Türkçe ekleri bölmez (ör. "2021 yılında" takvim yılı parçalanmaz); yalnız gerçek süre, oran ve eşikler.
+const ANCHOR_RE = /(?<![\p{L}\p{N}])((?!1[89]\d\d|20\d\d)\d+(?:[.,]\d+)?\s*(?:gün(?:lük|de|den|e|ü|ün|üne|ünde)?|hafta(?:lık|da|dan|ya|yı|nın)?|ay(?:lık|da|dan|a|ı|ın)?|yıl(?:lık|da|dan|a|ı|ın|ında|ından)?|saat(?:lik|te|ten|e|i)?|TL|lira|bin|milyon|kat(?:ı|ına)?)|\d+\/\d+|%\s*\d+(?:[.,]\d+)?|kesin\s+süre(?:si|ye|de|dir)?|hak\s+düşürücü(?:\s+süre(?:dir|si|ye|de)?)?|zamanaşımı(?:na|nda|ndan|dır)?|salt\s+çoğunluk(?:la|ta)?|nitelikli\s+çoğunluk(?:la|ta)?|oybirliği(?:yle|ile)?|en\s+az|en\s+çok|en\s+geç|en\s+erken)(?![\p{L}\p{N}])/giu;
 
 export function highlightAnchorsHTML(html) {
   const s = String(html || '');
@@ -428,6 +431,29 @@ export function toggleFocusRail() {
   return next;
 }
 
+export function toggleRecallFirst() {
+  const next = !adhdSettings().recallFirst;
+  updateAdhdSettings({ recallFirst: next });
+  if (typeof document !== 'undefined') {
+    document.querySelectorAll('[data-act="adhd-toggle-recall"]').forEach(btn => {
+      btn.classList.toggle('active', next);
+      btn.setAttribute('aria-pressed', String(next));
+    });
+  }
+  return next;
+}
+
+export function recallButtonHTML() {
+  const on = adhdSettings().recallFirst;
+  return `<button class="icon-btn${on ? ' active' : ''}" data-act="adhd-toggle-recall" aria-pressed="${on}" title="Önce düşün: şıkları gizle, cevabı zihninde kur (R)" aria-label="Önce düşün modu">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;">
+      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+      <line x1="1" y1="1" x2="23" y2="23"></line>
+    </svg>
+  </button>`;
+}
+
 export function selectFocusSentence(el) {
   if (!el || typeof document === 'undefined') return;
   const scope = el.closest('.q-card, .card, .read') || document;
@@ -615,6 +641,16 @@ export function adhdSettingsPanelHTML() {
           <div class="adhd-set-opts">
             ${chip('compactFeedback', 'true', s.compactFeedback, 'Öz önce')}
             ${chip('compactFeedback', 'false', !s.compactFeedback, 'Hep tam')}
+          </div>
+        </div>
+        <div class="adhd-set-row">
+          <div>
+            <div class="adhd-set-name">Önce düşün · örtük hatırlama (R)</div>
+            <div class="adhd-set-sub">Akışta şıklar gizli başlar; önce kuralı zihninde kurup sonra şıkları açarsın.</div>
+          </div>
+          <div class="adhd-set-opts">
+            ${chip('recallFirst', 'true', s.recallFirst, 'Açık')}
+            ${chip('recallFirst', 'false', !s.recallFirst, 'Kapalı')}
           </div>
         </div>
         <div class="adhd-set-row">
