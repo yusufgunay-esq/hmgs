@@ -41,6 +41,7 @@ import {
 import { premiseHTML, optionRowHTML, toggleOption, togglePremise } from '../elim.js';
 import { kuralButtonHTML } from '../kural.js';
 import { kurtarmaRadariHTML } from '../tuyolar.js';
+import { buildHints, hintPanelHTML, applyHintEliminations } from '../ipucu.js';
 import { buildGeminiPrompt, queueSessionForTakip, pushSessionToDriveDirectly, pushToLocalServer } from './practice.js';
 import {
   adhdSettings, updateAdhdSettings, negativeBannerHTML, enhanceAskHTML,
@@ -119,6 +120,9 @@ export function start(opts = {}) {
     sealed: new Set(),
     elimUsed: false,
     elimNudged: false,
+    hintLevel: 0,
+    hintPack: null,
+    hintHidden: false,
     geminiAsked: false,
     geminiAskedPreAnswer: false
   };
@@ -227,6 +231,7 @@ export function render() {
             ${premiseHTML(premise)}
             ${negativeBannerHTML(ask)}
             <div class="q-ask">${enhanceAskHTML(ask, rich)}</div>
+            <div id="akim-hint-slot"></div>
             <div class="akim-recall-veil" id="akim-recall-veil"${veiled ? '' : ' hidden'}>
               <span class="akim-recall-txt">Önce kuralı ve cevabı zihninde kur.</span>
               <button type="button" class="btn btn-2 akim-reveal-btn" data-act="akim-reveal-opts">
@@ -251,10 +256,10 @@ export function render() {
 
           <div class="q-main-foot" id="q-actions"${A.answered ? ' hidden' : ''}>
             <button class="btn btn-2 btn-s" data-act="akim-park" title="Bu soruyu boş bırakmadan kuyruğun 6 adım arkasına bırak (P)">Sonraya bırak <span class="kbd">P</span></button>
+            <button class="btn btn-2 btn-s" data-act="akim-hint" title="Uygulama içi 3 kademeli ipucu: çerçeve, 2 şık eleme ve kural (H)">İpucu <span class="kbd">H</span></button>
             <button class="btn btn-2 btn-s" data-act="akim-dontknow">Bilmiyorum</button>
-            <button class="btn btn-2 btn-s" data-act="akim-ask-gemini" title="Soruyu ve beş şıkkı ipucu istemi olarak kopyalar (G)">İpucu <span class="kbd">G</span></button>
             <span class="hint">
-              <span class="kbd">A</span>–<span class="kbd">E</span> seç · <span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> bahis · sağ tık ele · <span class="kbd">R</span> gizle
+              <span class="kbd">A</span>–<span class="kbd">E</span> seç · <span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> bahis · sağ tık ele · <span class="kbd">G</span> yapay zeka · <span class="kbd">R</span> gizle
             </span>
           </div>
         </div>
@@ -840,6 +845,8 @@ function paintResult(q, chosen, row, sched, ms) {
   });
   const bet = $('#akim-bet');
   if (bet) bet.hidden = true;
+  const hSlot = $('#akim-hint-slot');
+  if (hSlot) hSlot.innerHTML = '';
   const qActions = $('#q-actions');
   if (qActions) qActions.hidden = true;
 
@@ -1009,11 +1016,54 @@ export function park() {
   A.revealed = !adhdSettings().recallFirst;
   A.elimUsed = false;
   A.elimNudged = false;
+  A.hintLevel = 0;
+  A.hintPack = null;
+  A.hintHidden = false;
   A.geminiAsked = false;
   A.geminiAskedPreAnswer = false;
   toast('Soru sonraya bırakıldı · taze soruyla devam.');
   render();
   return true;
+}
+
+/* ---------- uygulama içi 3 kademeli ipucu (Finn & Metcalfe 2010) ---------- */
+
+const AKIM_HINT_ACTS = { stepAct: 'akim-hint', closeAct: 'akim-hint-close', aiAct: 'akim-ask-gemini' };
+
+export function stepHint() {
+  if (!A || A.answered) return 0;
+  const q = A.queue[0];
+  if (!q) return 0;
+  if (!A.hintPack) A.hintPack = buildHints(q, struckKeys());
+  if (A.hintHidden) {
+    A.hintHidden = false;
+  } else if (A.hintLevel < 3) {
+    A.hintLevel += 1;
+  }
+  // Kademe 2 şıkları eler; örtük hatırlama perdesi açıksa şıkları göster ki eleme görünsün
+  if (A.hintLevel >= 2) {
+    if (!A.revealed) revealOptions();
+    const elim = A.hintPack.l2.eliminate || [];
+    applyHintEliminations('#view-akim', elim);
+    if (A.armed && elim.includes(A.armed)) {
+      A.armed = null;
+      $$opts().forEach(b => b.classList.remove('armed'));
+      const bet = $('#akim-bet'); if (bet) bet.hidden = true;
+    }
+  }
+  // Yardımla çözülen soru SRS'te bahse girmez, ~10 soru sonra yardımsız geri gelir
+  A.geminiAskedPreAnswer = true;
+  paintBet();
+  const slot = $('#akim-hint-slot');
+  if (slot) slot.innerHTML = hintPanelHTML(A.hintPack, A.hintLevel, AKIM_HINT_ACTS);
+  return A.hintLevel;
+}
+
+export function closeHint() {
+  if (!A) return;
+  A.hintHidden = true;
+  const slot = $('#akim-hint-slot');
+  if (slot) slot.innerHTML = '';
 }
 
 /**
@@ -1069,6 +1119,9 @@ export function next() {
 
   A.elimUsed = false;
   A.elimNudged = false;
+  A.hintLevel = 0;
+  A.hintPack = null;
+  A.hintHidden = false;
   A.geminiAsked = false;
   A.geminiAskedPreAnswer = false;
   A.answered = false;

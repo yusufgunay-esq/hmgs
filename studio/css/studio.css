@@ -3990,3 +3990,76 @@ button.akim-round:hover {
   .ritim { max-width: none; padding-top: 0; }
   .yarim-set { flex-wrap: wrap; }
 }
+
+/* ==========================================================================
+   UYGULAMA İÇİ 3 KADEMELİ İPUCU (ipucu.js — Finn & Metcalfe 2010)
+   Soru kartı içinde, şıkların hemen üstünde sakin bir iskele bandı.
+   ========================================================================== */
+.ipucu-panel {
+  margin: 0 0 0.95rem;
+  padding: 0.75rem 0.95rem 0.8rem;
+  border-radius: var(--r-m);
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--accent);
+  animation: akim-bet-in 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ipucu-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 0.65rem; flex-wrap: wrap; margin-bottom: 0.5rem;
+}
+.ipucu-title-wrap { display: inline-flex; align-items: center; gap: 0.5rem; }
+.ipucu-k {
+  font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--accent-ink);
+}
+.ipucu-steps { display: inline-flex; gap: 4px; align-items: center; }
+.ipucu-step-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--line-strong); transition: background-color 0.2s ease;
+}
+.ipucu-step-dot.on { background: var(--accent); }
+.ipucu-head-acts { display: inline-flex; align-items: center; gap: 0.45rem; }
+.ipucu-ai-link {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  background: none; border: none; padding: 0.15rem 0.25rem;
+  font-size: 0.76rem; font-weight: 500; color: var(--ink-3); cursor: pointer;
+  transition: color 0.15s ease;
+}
+.ipucu-ai-link:hover { color: var(--ink); }
+.ipucu-close {
+  background: none; border: none; padding: 0.15rem 0.3rem; border-radius: 6px;
+  font-size: 0.76rem; color: var(--ink-3); cursor: pointer;
+}
+.ipucu-close:hover { color: var(--ink); background: var(--bg-hover); }
+.ipucu-body { display: flex; flex-direction: column; gap: 0.42rem; }
+.ipucu-row {
+  display: grid; grid-template-columns: 5.2rem minmax(0, 1fr);
+  gap: 0.55rem; align-items: baseline;
+  font-size: 0.86rem; line-height: 1.5; color: var(--ink);
+}
+.ipucu-row.is-rule {
+  padding-top: 0.42rem; border-top: 1px solid var(--line);
+}
+.ipucu-tag {
+  font-size: 0.72rem; font-weight: 600; color: var(--ink-3);
+  white-space: nowrap;
+}
+.ipucu-val { min-width: 0; color: var(--ink); }
+.ipucu-foot { margin-top: 0.6rem; display: flex; align-items: center; gap: 0.5rem; }
+.ipucu-more-btn { display: inline-flex; align-items: center; gap: 0.4rem; }
+
+/* Kademe 2 ipucu elemesi (kullanıcı manuel elemesinden ayrı, yumuşak çizgi) */
+.opt.struck-hint:not(.done) {
+  opacity: 0.42;
+  background: var(--bg);
+}
+.opt.struck-hint:not(.done) .opt-txt {
+  text-decoration: line-through;
+  text-decoration-color: var(--ink-3);
+}
+@media (max-width: 767px) {
+  .ipucu-panel { padding: 0.7rem 0.8rem; margin-bottom: 0.8rem; }
+  .ipucu-row { grid-template-columns: 1fr; gap: 0.1rem; font-size: 0.88rem; }
+  .ipucu-ai-link .kbd, .ipucu-more-btn .kbd { display: none; }
+}
