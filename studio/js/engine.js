@@ -13,7 +13,7 @@
    Bu dosya HMGS projesinin tescilli kaynak kodudur. İzinsiz kopyalama, türetme
    veya yeniden yayınlama yasaktır. Lisans: depo kökündeki LICENSE dosyası. */
 
-import { state, TARGET_SEC, PASS_CORRECT, daysLeft, answersToday, lastExam, todayKey, EXAM_DATE } from './store.js';
+import { state, TARGET_SEC, PASS_CORRECT, daysLeft, answersToday, lastExam, lastAnyExam, todayKey, EXAM_DATE } from './store.js';
 import { SUBJECTS, questionsOf, questionById, topicsOf, topicById, questionsOfTopic, shuffle, tierOf, TIER_REAL, TIER_DENEME, TIER_AI, TIER_ADV, aiModelRank } from './data.js';
 
 /* ==========================================================================
@@ -567,15 +567,19 @@ export function bleedingTags(limit = 8) {
    kaynağıdır; bayat /api/profil'e bağlı değildir.
    ========================================================================== */
 
+// Teşhis en taze ölçümü kullanır: mini deneme de olur, baraj kendi ölçeğinde (30 soruda 21).
+// Tempo ve "bugün deneme var mı" kararı ise yalnız tam denemeye bakar (lastExam).
 export function examGap() {
-  const ex = lastExam();
+  const ex = lastAnyExam();
   if (!ex) return null;
+  const total = ex.total || 120;
+  const passMark = Math.ceil(total * 0.7);
   const correct = ex.correct ?? ex.net ?? 0;
   const net = ex.net ?? correct;
-  const gap = Math.max(0, PASS_CORRECT - net);
+  const gap = Math.max(0, passMark - net);
   const durationSec = (ex.durationMs || 0) / 1000;
   const pace = ex.total ? Math.round(durationSec / ex.total) : 0;
-  return { net, correct, total: ex.total || 0, gap, pace, at: ex.at, pass: !!ex.pass };
+  return { net, correct, total, passMark, gap, pace, at: ex.at, pass: !!ex.pass, mini: !!ex.mini };
 }
 
 /**
@@ -584,7 +588,7 @@ export function examGap() {
  * Sıralama sabit değil, her çağrıda gerçek veriden hesaplanır.
  */
 export function worstExamSubjects(limit = 5) {
-  const ex = lastExam();
+  const ex = lastAnyExam();
   if (!ex || !ex.bySubject) return [];
   const rows = [];
   for (const s of SUBJECTS) {
@@ -719,7 +723,7 @@ export function nextAction() {
   const gapInfo = examGap();
   const worst = gapInfo && gapInfo.gap > 0 ? worstExamSubjects(2) : [];
   const gapLead = gapInfo && gapInfo.gap > 0
-    ? `Son deneme netin ${gapInfo.net} (84 barajı için ${gapInfo.gap} net açık)`
+    ? `Son ${gapInfo.mini ? 'mini deneme' : 'deneme'} netin ${gapInfo.net} (${gapInfo.passMark} barajı için ${gapInfo.gap} net açık)`
       + (worst.length
         ? `; en çok ${worst[0].name} sızdırıyor (sınavda ${worst[0].examQ} soru, isabet %${Math.round(worst[0].acc * 100)})`
         : '')
@@ -1579,7 +1583,11 @@ export function buildKarmaSet(count = 20, scope = 'core', opts = {}) {
 
 export function scoreOf(correct, total = 120) {
   const pts = (correct / total) * 100;
-  return { net: correct, points: Math.round(pts * 10) / 10, pass: correct >= PASS_CORRECT };
+  // Baraj puandır (70), soru sayısı değil: 120'de 84, 100 soruluk eski kâğıtta
+  // 70, 30 soruluk mini denemede 21 doğru. Eskiden sabit 84 isteniyordu; 100 ve
+  // 30 soruluk kâğıtlar hiç "geçti" olamıyordu.
+  const mark = total === 120 ? PASS_CORRECT : Math.ceil(total * 0.7);
+  return { net: correct, points: Math.round(pts * 10) / 10, pass: correct >= mark };
 }
 
 /* ==========================================================================
