@@ -733,12 +733,18 @@ body.in-session #view-akim.on {
   font-size: 0.82rem;
 }
 .q-screen .opt-x {
-  top: 0.7rem;
+  top: 50%;
   right: 0.75rem;
+  transform: translateY(-50%);
   width: 1.5rem;
   height: 1.5rem;
   font-size: 0.7rem;
+  opacity: 0.42;
+  transition: opacity 0.15s ease, color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
+.opt-row:hover .opt-x, .q-screen .opt-x.on, .q-screen .opt-x:focus-visible { opacity: 1; }
+.opt-row:has(> .opt.done) .opt-x { display: none; }
+.q-screen .opt.done { padding-right: 1.1rem; }
 
 .q-main-foot {
   flex: 0 0 auto;
@@ -747,6 +753,7 @@ body.in-session #view-akim.on {
   gap: 0.65rem;
   padding: 0.35rem 0.2rem;
 }
+.q-main-foot[hidden] { display: none; }
 .q-main-foot .btn {
   font-size: 0.88rem;
   padding: 0.55rem 0.95rem;
@@ -2609,17 +2616,46 @@ body.molada { overflow: hidden; }
 .akim-dot.fresh { animation: akim-dot-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
 @keyframes akim-dot-in { from { transform: scale(0.3); } to { transform: scale(1); } }
 
-/* şeritteki harita sayacı */
+/* şeritteki harita sayacı: sakin nötr, yalnız yeni kare yanınca hafif yeşil */
 .akim-map-chip {
   display: inline-flex; align-items: baseline; gap: 0.1rem;
   padding: 0.2rem 0.55rem; border-radius: 999px;
-  background: var(--ok-soft); color: var(--ok);
-  font-size: 0.78rem; font-variant-numeric: tabular-nums; white-space: nowrap;
+  background: var(--bg-sunk); color: var(--ink-2);
+  font-size: 0.76rem; font-variant-numeric: tabular-nums; white-space: nowrap;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
+.akim-map-chip.lit { background: var(--ok-soft); color: var(--ok); }
 .akim-map-chip b { font-weight: 700; }
 .akim-map-of { color: var(--ink-3); font-weight: 500; }
 .akim-map-chip.bump { animation: akim-bump 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
 @keyframes akim-bump { 0% { transform: scale(1); } 40% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
+/* ölçüt (criterion) kipi üst göstergesi */
+.akim-criterion-pill {
+  font-size: 0.78rem; font-weight: 600; color: var(--ink-2);
+  padding: 0.22rem 0.7rem; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent-ink);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.akim-criterion-pill b { font-weight: 700; }
+
+/* örtük hatırlama (covert retrieval) perdesi */
+.akim-recall-veil {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.85rem; padding: 2rem 1.25rem;
+  border: 1px dashed var(--line-strong); border-radius: var(--r-m);
+  background: var(--bg); text-align: center;
+}
+.akim-recall-veil[hidden] { display: none; }
+.akim-recall-txt {
+  font-family: var(--serif); font-size: 1.05rem; color: var(--ink-2);
+}
+.akim-reveal-btn {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.6rem 1.25rem; font-weight: 600;
+}
+.opts[hidden] { display: none !important; }
+.opts.akim-opts-in { animation: akim-bet-in 0.18s cubic-bezier(0.16, 1, 0.3, 1); }
 
 .akim-break-chip {
   background: none; border: 1px solid var(--line-strong); border-radius: 999px;
@@ -2666,10 +2702,12 @@ body.molada { overflow: hidden; }
 .akim-bet-btn.hint:hover { border-color: var(--ink-3); background: var(--bg-hover); }
 .akim-bet-btn.guess:hover { border-color: var(--ink-3); background: var(--bg-hover); }
 
-/* geri bildirim tonları */
-.akim-fb .fb-head { flex-wrap: wrap; row-gap: 0.45rem; }
+/* geri bildirim tonları ve akış içi sakin öğeler */
+.akim-fb .fb-head { flex-wrap: nowrap; gap: 0.65rem; }
 .akim-verdict-sub {
-  flex: 0 0 auto; padding: 0.7rem 1.35rem 0; font-size: 0.9rem; line-height: 1.5; color: var(--ink-2);
+  flex: 0 0 auto; padding: 0.65rem 1.35rem 0.75rem;
+  font-size: 0.88rem; line-height: 1.52; color: var(--ink-2);
+  border-bottom: 1px solid var(--line);
 }
 .akim-fb.tone-hyper .fb-verdict { color: var(--accent-ink); }
 .akim-fb.tone-hyper .akim-verdict-sub { color: var(--ink); }
@@ -2680,6 +2718,52 @@ body.molada { overflow: hidden; }
 .akim-conf-chip.think { background: var(--accent-soft); color: var(--accent-ink); }
 .akim-conf-chip.guess { background: var(--bg-sunk); color: var(--ink-2); }
 .akim-conf-chip.hint  { background: var(--bg-sunk); color: var(--ink-2); border: 1px dashed var(--line); }
+
+/* geri bildirim içi tek satırlık sakin harita çubuğu (182 kare yerine) */
+.akim-map-mini {
+  display: flex; align-items: center; gap: 0.75rem;
+  margin-top: 1.05rem; padding-top: 0.85rem; border-top: 1px solid var(--line);
+  font-size: 0.78rem; color: var(--ink-2);
+}
+.akim-map-mini.off { color: var(--ink-3); }
+.akim-map-mini-name { font-weight: 600; white-space: nowrap; }
+.akim-map-mini.sealed .akim-map-mini-name::after { content: ' ✓'; color: var(--ok); }
+.akim-map-mini-track {
+  flex: 1 1 auto; height: 4px; border-radius: 999px;
+  background: var(--bg-sunk); overflow: hidden; min-width: 3rem;
+}
+.akim-map-mini-track i {
+  display: block; height: 100%; border-radius: 999px;
+  background: var(--ok); transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.akim-map-mini.lit-now .akim-map-mini-track i { animation: akim-bump 0.5s ease; }
+.akim-map-mini-n { font-variant-numeric: tabular-nums; color: var(--ink-3); white-space: nowrap; }
+.akim-map-mini-n b { color: var(--ok); font-weight: 700; }
+
+/* geri bildirim içi kapalı çekmece (Sınav radarı) ve tek satır künye */
+.akim-fold { margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.akim-fold > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 0.55rem;
+  min-height: 1.5rem; width: fit-content;
+}
+.akim-fold > summary::-webkit-details-marker { display: none; }
+.akim-fold > summary::after {
+  content: '+'; font-size: 0.82rem; color: var(--ink-3); transition: transform 0.2s ease;
+}
+.akim-fold[open] > summary::after { transform: rotate(45deg); }
+.akim-fold-body { margin-top: 0.65rem; }
+.akim-fold-body .radar-wrap { margin-top: 0; }
+
+.fb-meta-inline {
+  margin-top: 0.85rem; padding-top: 0.7rem; border-top: 1px solid var(--line);
+  font-size: 0.76rem; line-height: 1.5; color: var(--ink-3);
+}
+.fb-secondary-actions .akim-attn-btn {
+  flex: 0 0 auto; padding: 0 0.75rem;
+}
+.fb-secondary-actions .akim-attn-btn.active {
+  background: var(--warn-soft); color: var(--warn); border-color: var(--warn);
+}
 
 .akim-round-done {
   flex: 0 0 auto; margin: 0.7rem 1.35rem 0; padding: 0.5rem 0.75rem;
@@ -2744,29 +2828,62 @@ body.molada { overflow: hidden; }
 .akim-map-bar div { height: 100%; background: var(--ok); border-radius: 999px; }
 .akim-map-rows { display: grid; gap: 0.9rem; }
 .akim-maprow.compact { margin: 0; }
-.akim-cal { padding: 1rem 1.2rem; }
-.akim-cal-k { font-size: 0.8rem; font-weight: 600; color: var(--ink-2); margin-bottom: 0.5rem; }
-.akim-cal-row { display: flex; justify-content: space-between; font-size: 0.9rem; padding: 0.3rem 0; border-top: 1px solid var(--line); }
+.akim-cal { padding: 0.95rem 1.15rem; margin-bottom: 0.5rem; }
+.akim-cal-k { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 0.45rem; }
+.akim-cal-row { display: flex; justify-content: space-between; font-size: 0.88rem; padding: 0.32rem 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .akim-cal-row:first-of-type { border-top: none; }
+.akim-cal-note {
+  margin: 0.65rem 0 0; padding: 0.45rem 0 0.45rem 0.75rem;
+  border-left: 2px solid var(--accent);
+  font-size: 0.82rem; line-height: 1.5; color: var(--ink-2);
+}
+
+/* sade kapanış ekranı: tek yatay istatistik bandı + sakin alt satır */
+.akim-close-sub { margin-bottom: 1.25rem; }
+.akim-close-stats {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem;
+  padding: 1rem 0; margin-bottom: 1.25rem;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+}
+.akim-stat { display: flex; flex-direction: column; gap: 0.15rem; }
+.akim-stat-v {
+  font-family: var(--serif); font-size: 1.75rem; font-weight: 500;
+  line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.akim-stat-v.is-ok { color: var(--ok); }
+.akim-stat-v.is-warn { color: var(--warn); }
+.akim-stat-k { font-size: 0.74rem; color: var(--ink-3); }
+.akim-close-foot {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 1rem; flex-wrap: wrap; margin: 0.5rem 0 0.25rem;
+}
+.akim-close-cov { font-size: 0.78rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.akim-due-btn, .akim-retry-btn { font-size: 0.92rem; padding: 0.8rem 1.2rem; }
 
 @media (max-width: 767px) {
   .akim-label, .akim-round-k { display: none; }
+  .akim-map-chip { display: none; }
   .akim-bet {
     position: sticky; bottom: 0; z-index: 30;
     margin: 0.9rem -1rem -1rem; padding: 0.75rem 0.85rem calc(0.75rem + env(safe-area-inset-bottom));
     background: var(--bg-raise); box-shadow: 0 -6px 18px rgba(0,0,0,0.06);
   }
-  .akim-bet-k { display: none; }
+  /* Uyarı yoksa başlığı gizle, dürtü uyarısı (is-warn) telefonda da görünür kalsın */
+  .akim-bet-k:not(.is-warn) { display: none; }
+  .akim-bet-k.is-warn { flex: 1 0 100%; font-size: 0.8rem; margin-bottom: -0.25rem; }
   .akim-bet-btn { padding: 0.8rem 0.4rem; font-size: 0.95rem; }
   .akim-bet-btn .kbd { display: none; }
-  .akim-verdict-sub { padding: 0.7rem 1rem 0; }
+  .akim-verdict-sub { padding: 0.65rem 1rem 0.7rem; }
   .akim-maprow { margin: 0.8rem 1rem 0; }
   .akim-round-done { margin: 0.7rem 1rem 0; }
+  .akim-close-stats { gap: 0.6rem; }
+  .akim-stat-v { font-size: 1.45rem; }
+  .ak-basla .akim-due-btn, .ak-basla .akim-retry-btn { width: 100%; justify-content: center; }
   #view-akim #fb { scroll-margin-top: 3.5rem; }
   .mt { width: 10px; height: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mt.now, .akim-dot.fresh, .akim-map-chip.bump, .akim-bet { animation: none; }
+  .mt.now, .akim-dot.fresh, .akim-map-chip.bump, .akim-bet, .opts.akim-opts-in { animation: none; }
 }
 
 /* ==========================================================================
@@ -3854,7 +3971,13 @@ button.akim-round:hover {
    ana düğmelerinde koyu yazı (6:1). Kapsam bilerek dar: uygulamanın geri
    kalanındaki .btn varyantlarına dokunmaz. */
 [data-theme="dark"] .rota-hero .btn:not(.btn-2):not(.btn-link),
-[data-theme="dark"] .yarim-set .btn:not(.btn-2) { color: #121316; }
+[data-theme="dark"] .yarim-set .btn:not(.btn-2),
+[data-theme="dark"] .akim-go,
+[data-theme="dark"] .fb-primary-action .btn-next { color: #121316; }
+[data-theme="dark"] .fb-primary-action .kbd-pill {
+  background: rgba(18, 19, 22, 0.14);
+  color: #121316;
+}
 
 /* "Soru" sekmesi yalnız açık set varken görünür (main.js show()). */
 .nav button[hidden] { display: none; }
