@@ -20,7 +20,7 @@ import {
   groupLegalRefs, topicHeading, topicShort, shortRef, isCitation, citationParts, richBlock } from '../ui.js';
 import { SUBJECTS, subjectName, topicsOf, topicById, questionsOfTopic, questionById, V3_TYPES } from '../data.js';
 import { SINAV_KONULARI } from '../sinav-konulari.js';
-import { markTopicRead, save, state } from '../store.js';
+import { markTopicRead, save, state, todayKey } from '../store.js';
 import { topicMastery, MASTERY_LABEL } from '../engine.js';
 import { kitapPaneliHTML, ozetEtiketiHTML, kitapVar } from '../kitap.js';
 import { DERSLER } from '../notlar-data.js';
@@ -30,6 +30,16 @@ import { splitExplanation, negativeBannerHTML, highlightAnchorsHTML } from '../a
 let cur = { subjectId: 'medeni_hukuk', topicId: null };
 const ui = { menu: false, toc: false, q: '', sinav: false, sinavTum: true };
 const inlineAns = new Map(); // topicId -> { qId, chosen }
+/* Önce hatırla (3 Aralık 2026): konu ilk okunuşta açık metindir. Başka bir
+   gün geri gelinirse kalın çekirdekler boşluk olur; kişi zihninde doldurur,
+   dokununca açılır. Yeniden okuma düşük, hatırlama yüksek fayda (Dunlosky 2013;
+   sınav kartlarıyla aynı mekanik, aynı .hp-gap). Son ziyaretten sonra eklenen
+   blok (b.t) açık gelir: okunmamış şeyin boşluğu olmaz.
+   hat = { id, gun: önceki ziyaret günü (bugünse null), acik } */
+let hat = null;
+const BOSLUK = /<mark>((?:[^<]|<mark class="adhd-anchor">[^<]*<\/mark>)+)<\/mark>/g;
+const bosluk = html => html.replace(BOSLUK, (_, g) =>
+  `<button type="button" class="hp-gap" data-fl="gap" aria-label="Boşluğu aç">${g.replace(/<[^>]+>/g, '')}</button>`);
 let bagli = false;
 
 /* Stüdyo ders kimliği → Notlar ders kimliği */
@@ -78,6 +88,12 @@ export function render() {
   }
   const t = cur.topicId ? topicById.get(cur.topicId) : null;
 
+  // Önceki ziyaret günü işaretlemeden ÖNCE okunur; aynı açılışta yeniden çizim değiştirmez.
+  if (t && !ui.sinav && (!hat || hat.id !== t.id)) {
+    const once = (state().topics || {})[t.id];
+    const gun = once && once.lastAt ? String(once.lastAt).slice(0, 10) : null;
+    hat = { id: t.id, gun: gun && gun < todayKey() ? gun : null, acik: false };
+  }
   // Konu okunmuş sayılır; blok içi mini kontrol sorusu ayrıca aktif pekiştirme sağlar.
   if (t && !ui.sinav) { markTopicRead(t.id); save(); }
 
@@ -334,16 +350,23 @@ function sadeHTML(t, list, i, qs) {
   const bloklar = S.bloklar || [];
   const checkAt = bloklar.length >= 2 ? 1 : bloklar.length - 1;
   const microCard = inlineCheckHTML(t, qs);
+  const hatirla = !!(hat && hat.id === t.id && hat.gun && !hat.acik);
+  const gizli = k => hatirla && (!k.t || k.t <= hat.gun);
+  const kap = (k, html) => gizli(k) ? bosluk(html) : html;
   return `
     <p class="fl-eyebrow">${esc(subjectName(t.subjectId))} · Konu ${i + 1} / ${list.length}</p>
     <h2>${esc(S.baslik || temizBaslik(t.title))}</h2>
     ${S.giris ? `<p class="sd-giris">${rich(S.giris)}</p>` : ''}
+    ${hatirla && bloklar.some(gizli) ? `<div class="sd-hatirla">
+      <span>Önce hatırla: boşluğa dokununca açılır.</span>
+      <button type="button" class="btn btn-2 btn-s" data-fl="hepsi-ac">Hepsini aç</button>
+    </div>` : ''}
     ${seritHTML(t.subjectId)}
     ${bloklar.map((k, n) => `
       <section class="sd-blok">
         <h3><span class="sd-no">${n + 1}</span>${esc(k.b)}</h3>
-        ${highlightAnchorsHTML(richBlock(k.m || ''))}
-        ${k.o ? `<div class="sd-olay"><span class="lbl">Örnek olay</span><p>${highlightAnchorsHTML(rich(k.o))}</p></div>` : ''}
+        ${kap(k, highlightAnchorsHTML(richBlock(k.m || '')))}
+        ${k.o ? `<div class="sd-olay"><span class="lbl">Örnek olay</span><p>${kap(k, highlightAnchorsHTML(rich(k.o)))}</p></div>` : ''}
       </section>
       ${n === checkAt ? microCard : ''}`).join('')}
     ${bloklar.length === 0 ? microCard : ''}
@@ -352,7 +375,7 @@ function sadeHTML(t, list, i, qs) {
       <div class="lbl">Sınavda dikkat</div>
       <ul>${S.tuzak.map(x => `<li>${rich(x)}</li>`).join('')}</ul>
     </div>` : ''}
-    ${S.akil ? `<div class="sd-akil"><span class="lbl">Akılda kalsın</span><p>${rich(S.akil)}</p></div>` : ''}
+    ${S.akil ? `<div class="sd-akil"><span class="lbl">Akılda kalsın</span><p>${hatirla ? bosluk(rich(S.akil)) : rich(S.akil)}</p></div>` : ''}
     <div class="flow-end">
       ${qs.length
         ? `<button class="btn" data-act="flow-practice" data-topic="${esc(t.id)}">Bu konunun ${qs.length} sorusunu çöz</button>`
@@ -481,6 +504,8 @@ function bagla(host) {
     else if (fl === 'mod-oku') { ui.sinav = false; render(); }
     else if (fl === 'mod-sinav') { ui.sinav = true; ui.menu = false; render(); scrollTo({ top: 0 }); }
     else if (fl === 'sinav-tum') { ui.sinavTum = el.dataset.v === '1'; render(); }
+    else if (fl === 'gap') { el.classList.add('is-open'); }
+    else if (fl === 'hepsi-ac') { if (hat) hat.acik = true; render(); }
     else if (fl === 'notlar') {
       notlarAc(el.dataset.id);
       document.querySelector('.nav [data-view="notlar"]')?.click();
