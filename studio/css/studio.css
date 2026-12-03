@@ -3298,6 +3298,10 @@ button.ot-b:hover .ot-b-go, button.ot-b:focus-visible .ot-b-go { text-decoration
 @media (max-width: 767px) {
   .sk-grid { grid-template-columns: 1fr; gap: 0.55rem; }
   .sk-kart { gap: 0.55rem; padding: 0.85rem 0.95rem 0.8rem; }
+  /* Oku + Çöz yan yana: sayaç üçüncü satıra düşmesin (412 px'te ölçüldü) */
+  .sk-alt { gap: 0.4rem; }
+  .sk-alt .btn { padding-inline: 0.62rem; }
+  .sk-coz-n { font-size: 0.7rem; }
   .flow-layout.sinav .fl-toc-toggle, .flow-layout.sinav .fl-toc-wrap { display: none; }
   .sk-filtre { display: grid; width: 100%; }
 }

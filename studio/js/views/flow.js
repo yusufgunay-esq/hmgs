@@ -187,13 +187,48 @@ export function sinavSorulari(i) {
 }
 export function sinavKonuAdi(i) { return (SINAV_KONULARI[Number(i)] || {}).ad || 'Sınav konusu'; }
 
+/* Okunacak konu (4 Aralık 2026, iş emri 004): bir sınav konusunun sorularının
+   topicId bağları arasında baskın olan konu, kartın Oku düğmesidir. İki sınır:
+   1) Yalnız kartın KENDİ dersinin konuları sayılır. İş emrinin sözleşmesi okuma
+      konusunu `topicsOf(subjectId)` diye tanımlar; başka dersin konusunu açmak
+      kenarda seçili dersi de değiştirir. Bağların kendisi 003'ün konusu (003 henüz
+      koşmadı: bağlar eski topics.js başlıklarına göre duruyor, bu yüzden burada
+      süzülüyor), konu seçimi burada.
+   2) Baskınlık null dışı bağlar üzerinden yarıyı AŞMALI (> %50). Tam yarı yarıya
+      bölünmede konu seçilmez: iki adaydan hangisinin kazanacağı Map sırasına bağlı,
+      yani keyfîdir — adım 3 de sentetik 50/50 kart için null istiyor (adım 1'deki
+      "≥ %50" lafzı onunla birlikte okunur). Yanlış konuya götürmektense hiç
+      götürmemek yeğdir.
+   Önkoşul 003 bitmeden bu eşleme güvenilir değil: smoke'taki hazırlık kapısı
+   (en az 80/114 kart) bu yüzden kırmızıdır ve 004 yayınlanmaz. */
+export function okunacakKonu(i) {
+  const k = SINAV_KONULARI[Number(i)];
+  if (!k || !Array.isArray(k.q)) return null;
+  const say = new Map();
+  let n = 0;
+  for (const x of k.q) {
+    const q = questionById.get(tamId(x));
+    const t = q && q.topicId;
+    if (!t) continue;
+    const tObj = topicById.get(t);
+    if (!tObj || tObj.subjectId !== k.d) continue; // yalnız kartın kendi dersi
+    n++;
+    say.set(t, (say.get(t) || 0) + 1);
+  }
+  if (!n) return null;
+  let best = null;
+  let en = 0;
+  for (const [t, c] of say) if (c > en) { en = c; best = t; }
+  return en / n > 0.5 ? best : null;
+}
+
 function sinavHTML() {
   const gorulen = new Set(state().answers.map(a => a.qId));
   const tum = ui.sinavTum;
   const satirlar = SINAV_KONULARI.map((k, i) => {
     const sinav = SINAVLAR.map(p => k.q.some(x => x.startsWith(p)));
     return { ...k, i, n: k.q.length, sinav, kac: sinav.filter(Boolean).length,
-      cozulen: k.q.filter(x => gorulen.has(tamId(x))).length };
+      oku: okunacakKonu(i), cozulen: k.q.filter(x => gorulen.has(tamId(x))).length };
   })
     .filter(k => tum || k.d === cur.subjectId)
     .sort((a, b) => b.n - a.n || b.kac - a.kac);
@@ -214,6 +249,7 @@ function sinavHTML() {
       <div class="sk-alt">
         <span class="sk-sinav" title="Hangi sınavlarda geldi">${k.sinav.map(v => `<i class="${v ? 'on' : ''}"></i>`).join('')}<span>${k.kac} sınavda</span></span>
         <span class="sk-coz-n">${k.cozulen === k.n ? 'hepsini gördün' : k.cozulen ? `${k.cozulen}/${k.n} görüldü` : ''}</span>
+        ${k.oku ? `<button class="btn btn-2 btn-s" data-fl="sinav-oku" data-id="${esc(k.oku)}">Oku</button>` : ''}
         <button class="btn btn-s${k.cozulen === k.n ? ' btn-2' : ''}" data-act="sinav-konu-coz" data-i="${k.i}">${k.cozulen === k.n ? 'Yeniden çöz' : 'Çöz'}</button>
       </div>
     </article>`;
@@ -504,6 +540,7 @@ function bagla(host) {
     else if (fl === 'mod-oku') { ui.sinav = false; render(); }
     else if (fl === 'mod-sinav') { ui.sinav = true; ui.menu = false; render(); scrollTo({ top: 0 }); }
     else if (fl === 'sinav-tum') { ui.sinavTum = el.dataset.v === '1'; render(); }
+    else if (fl === 'sinav-oku') { if (!open(el.dataset.id)) render(); }
     else if (fl === 'gap') { el.classList.add('is-open'); }
     else if (fl === 'hepsi-ac') { if (hat) hat.acik = true; render(); }
     else if (fl === 'notlar') {
