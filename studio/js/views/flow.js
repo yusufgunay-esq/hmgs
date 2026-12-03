@@ -20,7 +20,7 @@ import {
   groupLegalRefs, topicHeading, topicShort, shortRef, isCitation, citationParts, richBlock } from '../ui.js';
 import { SUBJECTS, subjectName, topicsOf, topicById, questionsOfTopic, questionById, V3_TYPES } from '../data.js';
 import { SINAV_KONULARI } from '../sinav-konulari.js';
-import { markTopicRead, save, state } from '../store.js';
+import { markTopicRead, save, state, todayKey } from '../store.js';
 import { topicMastery, MASTERY_LABEL } from '../engine.js';
 import { kitapPaneliHTML, ozetEtiketiHTML, kitapVar } from '../kitap.js';
 import { DERSLER } from '../notlar-data.js';
@@ -30,6 +30,16 @@ import { splitExplanation, negativeBannerHTML, highlightAnchorsHTML } from '../a
 let cur = { subjectId: 'medeni_hukuk', topicId: null };
 const ui = { menu: false, toc: false, q: '', sinav: false, sinavTum: true };
 const inlineAns = new Map(); // topicId -> { qId, chosen }
+/* Önce hatırla (3 Aralık 2026): konu ilk okunuşta açık metindir. Başka bir
+   gün geri gelinirse kalın çekirdekler boşluk olur; kişi zihninde doldurur,
+   dokununca açılır. Yeniden okuma düşük, hatırlama yüksek fayda (Dunlosky 2013;
+   sınav kartlarıyla aynı mekanik, aynı .hp-gap). Son ziyaretten sonra eklenen
+   blok (b.t) açık gelir: okunmamış şeyin boşluğu olmaz.
+   hat = { id, gun: önceki ziyaret günü (bugünse null), acik } */
+let hat = null;
+const BOSLUK = /<mark>((?:[^<]|<mark class="adhd-anchor">[^<]*<\/mark>)+)<\/mark>/g;
+const bosluk = html => html.replace(BOSLUK, (_, g) =>
+  `<button type="button" class="hp-gap" data-fl="gap" aria-label="Boşluğu aç">${g.replace(/<[^>]+>/g, '')}</button>`);
 let bagli = false;
 
 /* Stüdyo ders kimliği → Notlar ders kimliği */
@@ -78,6 +88,12 @@ export function render() {
   }
   const t = cur.topicId ? topicById.get(cur.topicId) : null;
 
+  // Önceki ziyaret günü işaretlemeden ÖNCE okunur; aynı açılışta yeniden çizim değiştirmez.
+  if (t && !ui.sinav && (!hat || hat.id !== t.id)) {
+    const once = (state().topics || {})[t.id];
+    const gun = once && once.lastAt ? String(once.lastAt).slice(0, 10) : null;
+    hat = { id: t.id, gun: gun && gun < todayKey() ? gun : null, acik: false };
+  }
   // Konu okunmuş sayılır; blok içi mini kontrol sorusu ayrıca aktif pekiştirme sağlar.
   if (t && !ui.sinav) { markTopicRead(t.id); save(); }
 
@@ -171,13 +187,48 @@ export function sinavSorulari(i) {
 }
 export function sinavKonuAdi(i) { return (SINAV_KONULARI[Number(i)] || {}).ad || 'Sınav konusu'; }
 
+/* Okunacak konu (4 Aralık 2026, iş emri 004): bir sınav konusunun sorularının
+   topicId bağları arasında baskın olan konu, kartın Oku düğmesidir. İki sınır:
+   1) Yalnız kartın KENDİ dersinin konuları sayılır. İş emrinin sözleşmesi okuma
+      konusunu `topicsOf(subjectId)` diye tanımlar; başka dersin konusunu açmak
+      kenarda seçili dersi de değiştirir. Bağların kendisi 003'ün konusu (003 henüz
+      koşmadı: bağlar eski topics.js başlıklarına göre duruyor, bu yüzden burada
+      süzülüyor), konu seçimi burada.
+   2) Baskınlık null dışı bağlar üzerinden yarıyı AŞMALI (> %50). Tam yarı yarıya
+      bölünmede konu seçilmez: iki adaydan hangisinin kazanacağı Map sırasına bağlı,
+      yani keyfîdir — adım 3 de sentetik 50/50 kart için null istiyor (adım 1'deki
+      "≥ %50" lafzı onunla birlikte okunur). Yanlış konuya götürmektense hiç
+      götürmemek yeğdir.
+   Önkoşul 003 bitmeden bu eşleme güvenilir değil: smoke'taki hazırlık kapısı
+   (en az 80/114 kart) bu yüzden kırmızıdır ve 004 yayınlanmaz. */
+export function okunacakKonu(i) {
+  const k = SINAV_KONULARI[Number(i)];
+  if (!k || !Array.isArray(k.q)) return null;
+  const say = new Map();
+  let n = 0;
+  for (const x of k.q) {
+    const q = questionById.get(tamId(x));
+    const t = q && q.topicId;
+    if (!t) continue;
+    const tObj = topicById.get(t);
+    if (!tObj || tObj.subjectId !== k.d) continue; // yalnız kartın kendi dersi
+    n++;
+    say.set(t, (say.get(t) || 0) + 1);
+  }
+  if (!n) return null;
+  let best = null;
+  let en = 0;
+  for (const [t, c] of say) if (c > en) { en = c; best = t; }
+  return en / n > 0.5 ? best : null;
+}
+
 function sinavHTML() {
   const gorulen = new Set(state().answers.map(a => a.qId));
   const tum = ui.sinavTum;
   const satirlar = SINAV_KONULARI.map((k, i) => {
     const sinav = SINAVLAR.map(p => k.q.some(x => x.startsWith(p)));
     return { ...k, i, n: k.q.length, sinav, kac: sinav.filter(Boolean).length,
-      cozulen: k.q.filter(x => gorulen.has(tamId(x))).length };
+      oku: okunacakKonu(i), cozulen: k.q.filter(x => gorulen.has(tamId(x))).length };
   })
     .filter(k => tum || k.d === cur.subjectId)
     .sort((a, b) => b.n - a.n || b.kac - a.kac);
@@ -198,6 +249,7 @@ function sinavHTML() {
       <div class="sk-alt">
         <span class="sk-sinav" title="Hangi sınavlarda geldi">${k.sinav.map(v => `<i class="${v ? 'on' : ''}"></i>`).join('')}<span>${k.kac} sınavda</span></span>
         <span class="sk-coz-n">${k.cozulen === k.n ? 'hepsini gördün' : k.cozulen ? `${k.cozulen}/${k.n} görüldü` : ''}</span>
+        ${k.oku ? `<button class="btn btn-2 btn-s" data-fl="sinav-oku" data-id="${esc(k.oku)}">Oku</button>` : ''}
         <button class="btn btn-s${k.cozulen === k.n ? ' btn-2' : ''}" data-act="sinav-konu-coz" data-i="${k.i}">${k.cozulen === k.n ? 'Yeniden çöz' : 'Çöz'}</button>
       </div>
     </article>`;
@@ -334,16 +386,23 @@ function sadeHTML(t, list, i, qs) {
   const bloklar = S.bloklar || [];
   const checkAt = bloklar.length >= 2 ? 1 : bloklar.length - 1;
   const microCard = inlineCheckHTML(t, qs);
+  const hatirla = !!(hat && hat.id === t.id && hat.gun && !hat.acik);
+  const gizli = k => hatirla && (!k.t || k.t <= hat.gun);
+  const kap = (k, html) => gizli(k) ? bosluk(html) : html;
   return `
     <p class="fl-eyebrow">${esc(subjectName(t.subjectId))} · Konu ${i + 1} / ${list.length}</p>
     <h2>${esc(S.baslik || temizBaslik(t.title))}</h2>
     ${S.giris ? `<p class="sd-giris">${rich(S.giris)}</p>` : ''}
+    ${hatirla && bloklar.some(gizli) ? `<div class="sd-hatirla">
+      <span>Önce hatırla: boşluğa dokununca açılır.</span>
+      <button type="button" class="btn btn-2 btn-s" data-fl="hepsi-ac">Hepsini aç</button>
+    </div>` : ''}
     ${seritHTML(t.subjectId)}
     ${bloklar.map((k, n) => `
       <section class="sd-blok">
         <h3><span class="sd-no">${n + 1}</span>${esc(k.b)}</h3>
-        ${highlightAnchorsHTML(richBlock(k.m || ''))}
-        ${k.o ? `<div class="sd-olay"><span class="lbl">Örnek olay</span><p>${highlightAnchorsHTML(rich(k.o))}</p></div>` : ''}
+        ${kap(k, highlightAnchorsHTML(richBlock(k.m || '')))}
+        ${k.o ? `<div class="sd-olay"><span class="lbl">Örnek olay</span><p>${kap(k, highlightAnchorsHTML(rich(k.o)))}</p></div>` : ''}
       </section>
       ${n === checkAt ? microCard : ''}`).join('')}
     ${bloklar.length === 0 ? microCard : ''}
@@ -352,7 +411,7 @@ function sadeHTML(t, list, i, qs) {
       <div class="lbl">Sınavda dikkat</div>
       <ul>${S.tuzak.map(x => `<li>${rich(x)}</li>`).join('')}</ul>
     </div>` : ''}
-    ${S.akil ? `<div class="sd-akil"><span class="lbl">Akılda kalsın</span><p>${rich(S.akil)}</p></div>` : ''}
+    ${S.akil ? `<div class="sd-akil"><span class="lbl">Akılda kalsın</span><p>${hatirla ? bosluk(rich(S.akil)) : rich(S.akil)}</p></div>` : ''}
     <div class="flow-end">
       ${qs.length
         ? `<button class="btn" data-act="flow-practice" data-topic="${esc(t.id)}">Bu konunun ${qs.length} sorusunu çöz</button>`
@@ -481,6 +540,9 @@ function bagla(host) {
     else if (fl === 'mod-oku') { ui.sinav = false; render(); }
     else if (fl === 'mod-sinav') { ui.sinav = true; ui.menu = false; render(); scrollTo({ top: 0 }); }
     else if (fl === 'sinav-tum') { ui.sinavTum = el.dataset.v === '1'; render(); }
+    else if (fl === 'sinav-oku') { if (!open(el.dataset.id)) render(); }
+    else if (fl === 'gap') { el.classList.add('is-open'); }
+    else if (fl === 'hepsi-ac') { if (hat) hat.acik = true; render(); }
     else if (fl === 'notlar') {
       notlarAc(el.dataset.id);
       document.querySelector('.nav [data-view="notlar"]')?.click();
