@@ -4006,4 +4006,19 @@ button.akim-round:hover {
     margin-left: 0 !important;
     margin-top: 0.1rem;
   }
+  .prog-fix-btn {
+    min-height: 34px;
+    padding: 0.3rem 0.72rem;
+  }
+  .pratik-filter-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .pratik-filter-bar::-webkit-scrollbar { display: none; }
+  .pratik-pill {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
 }
