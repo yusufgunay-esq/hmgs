@@ -4655,3 +4655,27 @@ button.akim-round:hover {
 .rota-tum[open] > summary::before { content: '– '; }
 .rota-hero .recete-neden { display: none; }
 .rota-hero .rota-recete-ozet { opacity: .6; }
+
+/* ===== ODAK OKUMA (6 Aralık 2026) =====
+   Konu okurken yalnız metin: konu listesi, Öğren alt çubuğu, mod seçici ve meta
+   gizli; üst menü sönük (üzerine gelince açılır). Sağ üstteki düğme listeyi geri getirir. */
+.flow-layout { position: relative; }
+.odak-tog { position: absolute; top: 0; right: 0; z-index: 5; font: inherit; font-size: .8rem;
+  color: var(--text-3, #8a8f98); background: transparent; border: 1px solid var(--line, rgba(255,255,255,.1));
+  border-radius: 999px; padding: .3rem .8rem; cursor: pointer; }
+.odak-tog:hover { color: var(--text, #fff); }
+.flow-layout.odak { display: block; }
+.flow-layout.odak > .fl-side, .flow-layout.odak > aside, .flow-layout.odak > [class*="side"] { display: none; }
+.flow-layout.odak .read { max-width: 44rem; margin: 0 auto; padding-top: 2.5rem; }
+.flow-layout.odak .sd-meta, .flow-layout.odak .sd-toc,
+.flow-layout.odak .fl-exam { display: none; }
+body:has(.flow-layout.odak) #ogren-bar { display: none; }
+body:has(#view-flow.on .flow-layout.odak) .topbar { opacity: .25; transition: opacity .2s; }
+body:has(#view-flow.on .flow-layout.odak) .topbar:hover { opacity: 1; }
+
+/* İnce, sakin kaydırma çubuğu (her yerde) */
+* { scrollbar-width: thin; scrollbar-color: rgba(128,132,142,.35) transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: rgba(128,132,142,.35); border-radius: 999px; }
+*::-webkit-scrollbar-thumb:hover { background: rgba(128,132,142,.6); }
