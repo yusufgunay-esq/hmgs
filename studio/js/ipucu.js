@@ -165,11 +165,22 @@ function cleanTopicTitle(topic) {
     .trim();
 }
 
+/** Konu başlığı soruyla gerçekten ilgili mi? Soru-konu bağı yanlışsa çerçeve yanıltmasın. */
+function topicMatchesQuestion(topic, q) {
+  if (!topic) return false;
+  const tw = new Set(contentWords(cleanTopicTitle(topic)).map(w => w.slice(0, 5)));
+  if (!tw.size) return false;
+  const body = [q.stem, q.explanation, q.legalBasis, ...(q.options || []).map(o => o && o.text)].join(' ');
+  for (const w of contentWords(body)) if (tw.has(w.slice(0, 5))) return true;
+  return false;
+}
+
 /** Kademe 1: Şema ve çerçeve (ders + güvenli konu + güvenli kanun/madde künyesi). */
 function buildLevel1(q) {
   const rawSubj = subjectName(q.subjectId);
   const subj = rawSubj && !leaksAnswer(rawSubj, q) ? rawSubj : '';
-  const topic = q.topicId ? topicById.get(q.topicId) : null;
+  const topicRaw = q.topicId ? topicById.get(q.topicId) : null;
+  const topic = topicMatchesQuestion(topicRaw, q) ? topicRaw : null;
   let topicLabel = cleanTopicTitle(topic);
   if (topicLabel && leaksAnswer(topicLabel, q)) {
     const broader = topicLabel.split(/[:\/]/)[0].trim();
@@ -183,6 +194,7 @@ function buildLevel1(q) {
   }
   return {
     subject: subj,
+    topicId: topic && topicLabel ? (topic.id || q.topicId) : '',
     topic: topicLabel,
     basis,
     line
@@ -198,24 +210,38 @@ function hashStr(s) {
   return h >>> 0;
 }
 
-/** Kademe 2: Kullanıcının henüz elemediği yanlış şıklardan en fazla 2 tanesini seçer. */
-export function pickDistractorsToEliminate(q, alreadyStruck = []) {
-  if (!q || !Array.isArray(q.options)) return [];
-  const struck = new Set(alreadyStruck || []);
-  const wrong = q.options
-    .filter(o => o && o.key && o.key !== q.correct && !struck.has(o.key))
-    .map(o => o.key);
-  if (wrong.length <= 1) return [];
-  // Soru başına sabit deterministik sıralama (yeniden çizimde zıplamasın)
-  const seed = hashStr(String(q.id || q.stem || 'q'));
-  const ordered = [...wrong].sort((a, b) => {
-    const ha = (seed ^ (a.charCodeAt(0) * 2654435761)) >>> 0;
-    const hb = (seed ^ (b.charCodeAt(0) * 2654435761)) >>> 0;
-    return ha - hb;
-  });
-  // En az 2 seçenek (1 doğru + 1 çeldirici) ayakta kalsın
-  const take = Math.min(2, ordered.length - 1);
-  return ordered.slice(0, Math.max(0, take)).sort();
+const ROMAN_VAL = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+
+/** Seçeneklerde geçen Roma rakamlı öncüllerin sıralı listesi. */
+function premiseList(q) {
+  const set = new Set();
+  for (const o of q.options || []) {
+    for (const m of String(o && o.text || '').matchAll(/\b(IV|V|I{1,3})\b/g)) set.add(m[1]);
+  }
+  return [...set].sort((x, y) => ROMAN_VAL[x] - ROMAN_VAL[y]);
+}
+
+/** Kademe 2 (yön): öncüllü soruda bir öncülün durumu, diğerlerinde soru tipine göre okuma yönü. */
+function buildLevel2(q) {
+  const ansRaw = correctOptionText(q);
+  const roman = isRomanOption(ansRaw);
+  const prem = roman ? premiseList(q) : [];
+  if (roman && prem.length >= 3) {
+    const truth = new Set(String(ansRaw).match(/\b(IV|V|I{1,3})\b/gi).map(x => x.toUpperCase()));
+    const seed = hashStr(String(q.id || q.stem || 'q'));
+    const ord = [...prem].sort((a, b) => ((seed ^ (ROMAN_VAL[a] * 2654435761)) >>> 0) - ((seed ^ (ROMAN_VAL[b] * 2654435761)) >>> 0));
+    const say = r => `${r}. öncül ${truth.has(r) ? 'doğru' : 'yanlış'}`;
+    return { tag: 'Öncül', line: say(ord[0]), more: ord.length >= 4 ? `${say(ord[0])} · ${say(ord[1])}` : '' };
+  }
+  const { ask } = splitStem(q.stem || '');
+  const neg = detectNegativeStem(ask);
+  if (neg.isNegative) {
+    return { tag: 'Yön', line: `Ters kök (${neg.match}): doğru ifadeleri ayıkla, kurala aykırı tek ifadeyi bul.`, more: '' };
+  }
+  if (roman) {
+    return { tag: 'Yön', line: 'Öncülleri tek tek kesin doğru ya da kesin yanlış diye ayır.', more: '' };
+  }
+  return { tag: 'Yön', line: 'Doğru olan ifadeyi arıyorsun: şıkları kökle tek tek karşılaştır, ayrıldıkları şarta bak.', more: '' };
 }
 
 /** Açıklama veya kural metnindeki doğru şık/sayı parçalarını "___" ile maskeler. */
@@ -273,7 +299,8 @@ function buildLevel3(q) {
   }
 
   // 2. Öncelik: Konu kartının soruya eşleşen alt kuralı (detail veya text)
-  const topic = q.topicId ? topicById.get(q.topicId) : null;
+  const topicRaw = q.topicId ? topicById.get(q.topicId) : null;
+  const topic = topicMatchesQuestion(topicRaw, q) ? topicRaw : null;
   if (topic) {
     const chunk = matchRuleChunk(q, topic);
     if (chunk) {
@@ -304,9 +331,12 @@ function buildLevel3(q) {
   const { ask } = splitStem(q.stem || '');
   const neg = detectNegativeStem(ask);
   if (isRoman) {
+    const n = (ansRaw.match(/\b(?:IV|V|I{1,3})\b/gi) || []).length;
+    const l2 = buildLevel2(q);
+    if (l2.more) return { text: l2.more, source: 'Öncüller' };
     return {
-      text: 'Öncülleri tek tek kesin doğru ya da kesin yanlış diye ayır; tek bir öncülü elediğinde seçeneklerin yarısından fazlası düşer.',
-      source: 'Çözüm yönü'
+      text: n ? `Doğru öncül sayısı: ${n}. Öncülleri tek tek sına; sayıya uymayan şıklar düşer.` : 'Öncülleri tek tek kesin doğru ya da kesin yanlış diye ayır.',
+      source: 'Öncül sayısı'
     };
   }
   if (neg.isNegative) {
@@ -326,31 +356,12 @@ function buildLevel3(q) {
  * @param {object} q
  * @param {string[]} [alreadyStruck]
  */
-export function buildHints(q, alreadyStruck = []) {
-  const l1 = buildLevel1(q);
-  const elim = pickDistractorsToEliminate(q, alreadyStruck);
-  const l2 = {
-    eliminate: elim,
-    line: elim.length
-      ? `${elim.join(' ve ')} elendi · kalan seçenekleri karşılaştır`
-      : 'Zaten iki seçeneğe indin · son ayrımı netleştir'
-  };
-  const l3 = buildLevel3(q);
-  return { l1, l2, l3 };
+export function buildHints(q) {
+  return { l1: buildLevel1(q), l2: buildLevel2(q), l3: buildLevel3(q) };
 }
 
-/** Kademe 2'de elenen yanlış şıkları DOM'da işaretler (kullanıcı çizgisine dokunmaz). */
-export function applyHintEliminations(viewSel, keys = []) {
-  if (typeof document === 'undefined' || !keys || !keys.length) return;
-  const root = document.querySelector(viewSel);
-  if (!root) return;
-  for (const k of keys) {
-    const btn = root.querySelector(`.opt[data-key="${k}"]`);
-    if (btn && !btn.classList.contains('done')) {
-      btn.classList.add('struck-hint');
-    }
-  }
-}
+/** Eski çağrılar için boş bırakıldı: ipucu artık şık çizmez. */
+export function applyHintEliminations() {}
 
 /**
  * Soru kartı içine gömülen sakin, 3 kademeli ipucu panelini üretir.
@@ -363,7 +374,7 @@ export function hintPanelHTML(pack, level, acts) {
   const lvl = Math.max(1, Math.min(3, level));
   const dots = [1, 2, 3].map(i => `<span class="ipucu-step-dot${i <= lvl ? ' on' : ''}"></span>`).join('');
   const nextLabel = lvl === 1
-    ? (pack.l2.eliminate.length ? `${pack.l2.eliminate.length} şık ele` : 'Sonraki ipucu')
+    ? 'Yön ipucu'
     : (lvl === 2 ? 'Kural ipucunu göster' : '');
 
   return `
@@ -385,7 +396,7 @@ export function hintPanelHTML(pack, level, acts) {
         </div>
         ${lvl >= 2 ? `
         <div class="ipucu-row">
-          <span class="ipucu-tag">Eleme</span>
+          <span class="ipucu-tag">${esc(pack.l2.tag)}</span>
           <span class="ipucu-val">${esc(pack.l2.line)}</span>
         </div>` : ''}
         ${lvl >= 3 ? `
@@ -394,11 +405,12 @@ export function hintPanelHTML(pack, level, acts) {
           <span class="ipucu-val">${esc(pack.l3.text)}</span>
         </div>` : ''}
       </div>
-      ${nextLabel ? `
+      ${nextLabel || pack.l1.topicId ? `
       <div class="ipucu-foot">
-        <button type="button" class="btn btn-2 btn-s ipucu-more-btn" data-act="${esc(acts.stepAct)}">
+        ${nextLabel ? `<button type="button" class="btn btn-2 btn-s ipucu-more-btn" data-act="${esc(acts.stepAct)}">
           <span>${esc(nextLabel)}</span><span class="kbd">H</span>
-        </button>
+        </button>` : ''}
+        ${pack.l1.topicId ? `<button type="button" class="btn btn-s ipucu-read-btn" data-act="go-flow-topic" data-topic="${esc(pack.l1.topicId)}" title="Konuyu okumak için Konular ekranına geçer; soruya sonra dönersin">Konuyu oku</button>` : ''}
       </div>` : ''}
     </div>`;
 }
