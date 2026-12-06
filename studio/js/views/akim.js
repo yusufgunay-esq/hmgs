@@ -254,12 +254,14 @@ export function render() {
           </div>
 
           <div class="q-main-foot" id="q-actions"${A.answered ? ' hidden' : ''}>
-            <button class="btn btn-2 btn-s" data-act="akim-park" title="Bu soruyu boş bırakmadan kuyruğun 6 adım arkasına bırak (P)">Sonraya bırak <span class="kbd">P</span></button>
-            <button class="btn btn-2 btn-s" data-act="akim-hint" title="Uygulama içi 3 kademeli ipucu: çerçeve, 2 şık eleme ve kural (H)">İpucu <span class="kbd">H</span></button>
+            <button class="btn btn-2 btn-s" data-act="akim-hint" title="3 kademeli ipucu (H)">İpucu</button>
             <button class="btn btn-2 btn-s" data-act="akim-dontknow">Bilmiyorum</button>
-            <span class="hint">
-              <span class="kbd">A</span>–<span class="kbd">E</span> seç · <span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> bahis · sağ tık ele · <span class="kbd">G</span> yapay zeka · <span class="kbd">R</span> gizle
-            </span>
+            <details class="q-more">
+              <summary aria-label="Diğer seçenekler" title="Diğer: sonraya bırak (P). Şık seç: A–E, bahis: 1 2 3, sağ tık: ele, G: yapay zeka, R: şıkları gizle">⋯</summary>
+              <div class="q-more-menu">
+                <button class="btn btn-2 btn-s" data-act="akim-park">Sonraya bırak</button>
+              </div>
+            </details>
           </div>
         </div>
         <aside class="q-side"><div id="fb"></div></aside>
