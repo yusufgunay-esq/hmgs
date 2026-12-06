@@ -56,7 +56,7 @@
   <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon.png">
   <link rel="shortcut icon" href="icons/favicon.ico">
 
-  <link rel="stylesheet" href="studio/css/studio.css?v=20261203_oku">
+  <link rel="stylesheet" href="studio/css/studio.css?v=20261206_v3">
   <!-- Mobil katman: studio.css'ten SONRA gelmeli, tüm kuralları @media içinde -->
   <link rel="stylesheet" href="studio/css/studio-mobile.css?v=20261128_v6">
   <link rel="stylesheet" href="studio/css/notlar.css?v=20261128_v6">
@@ -78,12 +78,6 @@
     <span class="countdown" id="countdown">Sınava <b>–</b></span>
 
     <div class="topbar-actions">
-      <!-- BUG (17 Eyl 2026): önceden kütüphaneyi Drive'dan elle yeniden çekecek
-           hiçbir erişilebilir buton yoktu (sync-vault yalnızca ilk-açılış
-           ekranında vardı). PC'de yeni soru ekleyip kasayı gönderdiğinizde
-           telefon/tarayıcı eski (önbellekteki) kopyada takılı kalıyordu.
-           Bu buton her zaman görünür; tıklanınca Drive'daki en güncel
-           kasayı indirip anında uygular. -->
       <button class="icon-btn" id="btnSyncVault" data-act="sync-vault-quiet" title="Kütüphaneyi Buluttan Yeniden Eşitle" aria-label="Kütüphaneyi yenile">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 2v6h-6"></path>
@@ -128,6 +122,8 @@
   <script src="topics.js"></script>
   <!-- Konuların sade okuma katmanı: yerelde var, prod'da 404 (veri kasada) -->
   <script src="topics_sade.js"></script>
+  <!-- Konuların derin öğrenme katmanı (Öğren modu): yerelde var, prod'da 404 (veri kasada) -->
+  <script src="topics_derin.js"></script>
   <script src="questions.js"></script>
   <script src="questions_ai.js"></script>
   <!-- Kitap envanteri: yerelde var, prod'da 404 (veri kasaya tasindi) -->
@@ -137,7 +133,7 @@
   <script src="js/visual-engines-v3.js?v=20260926_8"></script>
 
   <!-- Uygulama: ES modülleri (Vault & IndexedDB Destekli) -->
-  <script type="module" src="studio/js/main.js?v=20261203_oku"></script>
+  <script type="module" src="studio/js/main.js?v=20261206_v3"></script>
 
   <!-- Servis çalışanı: yalnız güvenli bağlamda (https / localhost) kayıt olur. -->
   <script>
@@ -165,4 +161,3 @@
   </script>
 </body>
 </html>
-
