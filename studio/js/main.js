@@ -33,7 +33,7 @@ import * as progress from './views/progress.js';
 import * as pratik from './views/pratik.js';
 import * as akim from './views/akim.js';
 import * as notlar from './views/notlar.js';
-import { rota, adimSorulari, kagitSorulari, konuSetSorulari } from './rota.js';
+import { rota, adimSorulari, kagitSorulari, konuSetSorulari, onYoklamaSorulari, konuPekistirmeSorulari } from './rota.js';
 
 
 const VIEWS = ['today', 'odevler', 'flow', 'notlar', 'akim', 'practice', 'pratik', 'exam', 'progress'];
@@ -302,6 +302,14 @@ document.addEventListener('click', async e => {
       break;
 
     /* --- günün rotası (rota.js): bir adımı ya da sıradakini başlat --- */
+    case 'set-tempo-mod': {
+      const m = el.dataset.mod;
+      if (m === 'hafif' || m === 'dengeli' || m === 'yogun') {
+        updateAdhdSettings({ tempoMod: m });
+        today.render();
+      }
+      break;
+    }
     case 'rota-go': {
       const r = rota({ examActive: exam.active() });
       const adim = r.adimlar.find(a => a.id === el.dataset.step)
@@ -859,6 +867,37 @@ function rotaBaslat(adim) {
   const L = adim.launch || {};
   let ok = false;
   switch (L.tur) {
+    case 'on-yoklama': {
+      const qs = onYoklamaSorulari(L.topicId, kalan);
+      if (!qs.length) {
+        if (L.topicId && flow.open(L.topicId)) { show('flow'); return; }
+        show('today'); return;
+      }
+      ok = practice.startSession({
+        questions: qs,
+        customLabel: L.baslik ? `Ön yoklama · ${L.baslik}` : 'Ön yoklama',
+        tag: 'konu:onyoklama:' + L.topicId
+      });
+      break;
+    }
+    case 'oku':
+      if (L.topicId && flow.open(L.topicId)) { show('flow'); return; }
+      show('flow');
+      return;
+    case 'konu-test': {
+      const qs = konuPekistirmeSorulari(L.topicId, kalan);
+      if (!qs.length) { toast('Bu konunun pekiştirme soruları tamamlandı.'); today.render(); return; }
+      ok = practice.startSession({
+        questions: qs,
+        customLabel: L.baslik ? `Pekiştir · ${L.baslik}` : 'Konu pekiştirme',
+        tag: 'odev'
+      });
+      break;
+    }
+    case 'pratik':
+      show('pratik');
+      if (L.gen) pratik.ac(L.gen);
+      return;
     case 'hap':
       notlar.openHap();
       show('notlar');
@@ -904,9 +943,11 @@ function rotaBaslat(adim) {
       ok = practice.startSession({ questions: qs, customLabel: `Konu onarımı · ${adim.baslik}`, tag: 'konu:' + L.key });
       break;
     }
-    case 'akis':
-      if (akim.start({ label: 'Günün akışı', hedef: adim.plan ? kalan : 0 })) show('akim');
+    case 'akis': {
+      const hedef = adim.plan ? kalan : (adim.onerilen ? Math.max(0, adim.onerilen - (adim.yapilan || 0)) : 0);
+      if (akim.start({ label: 'Günün karma akışı', hedef })) show('akim');
       return;
+    }
     default:
       show('today'); return;
   }
