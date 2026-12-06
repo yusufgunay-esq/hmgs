@@ -2,16 +2,16 @@
    بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
    رَبِّ يَسِّرْ وَلَا تُعَسِّرْ رَبِّ تَمِّمْ بِالْخَيْرِ
    ==========================================================================
-   ipucu.js — UYGULAMA İÇİ 3 KADEMELİ İPUCU MOTORU (SCAFFOLDED RETRIEVAL)
+   ipucu.js — UYGULAMA İÇİ İPUCU MOTORU (SCAFFOLDED RETRIEVAL, 0-2 KADEME)
    --------------------------------------------------------------------------
-   Bilimsel temel (Finn & Metcalfe 2010, Memory & Cognition; Little & Bjork 2012):
-   Cevabı doğrudan göstermek veya kullanıcıyı uygulamadan çıkarıp başka sekmeye
-   göndermek yerine, öğrencinin doğruyu KENDİSİ üretmesini sağlayan 3 kademeli
-   iskele sunar:
-     1. Çerçeve  : Ders + sızdırmayan konu/madde çapası (şema aktivasyonu)
-     2. Eleme    : 2 yanlış çeldiriciyi ekranda çizer (50/50 rekabetçi ayrım)
-     3. Kural    : Doğru şık ve benzersiz sayılar "___" ile maskelenmiş çekirdek
-                   kural veya sınav tuzağı (boşluk doldurmalı hatırlama)
+   Bilimsel temel (Finn & Metcalfe 2010; Little & Bjork 2012; Aleven & Koedinger
+   2000 kademeli yardım; generation effect): ipucu cevabı vermez, doğruyu
+   öğrencinin KENDİSİ üretmesini sağlar. Her kademe GERÇEK bilgi taşır; taşıyacak
+   içerik yoksa kademe hiç üretilmez (süs kademe, "şuna odaklan" dolgusu yok).
+     1. Odak  : hangi kural? Yalnız konu adı (+ ters kökse tek satır uyarı).
+                Kanun/madde numarası ASLA yok: HMGS madde numarası sormaz.
+     2. Kural : doğru şık ve sayılar "___" ile maskelenmiş kural cümlesi
+                (boşluk doldurmalı hatırlama) ya da öncüllü soruda tek öncülün durumu.
 
    SIZINTI KALKANI: Her metin parçası ekrana basılmadan önce `leaksAnswer()`
    filtresinden geçer. Doğru şık harfini veya doğru şıkkın ayırt edici metnini
@@ -139,23 +139,6 @@ export function leaksAnswer(text, q) {
   return false;
 }
 
-/** Kanun ve madde numarasını ayıklar, parantez içi cevap sızıntılarını atar. */
-function extractSafeBasis(q) {
-  const b = String(q.legalBasis || '').trim();
-  if (!b) return '';
-  // İlk madde grubunu al (çok uzun türetilmiş künyeleri kısalt), parantez içi açıklamaları sil
-  const first = b.split('·')[0].trim();
-  const clean = first
-    .replace(/\s*\([^)]*\)/g, '')
-    .replace(/\s+\/\s+[A-ZÇĞİÖŞÜa-zçğıöşü][^,;]*$/g, '')
-    .trim();
-  if (!clean || clean.length > 56) return '';
-  if (!/(?:\bm\.|\bmd\.|\bmadde\b|\bsk\b|anayasa|tmk|tbk|ttk|hmk|tck|cmk|iik|iyuk|vuk|gvk|möhuk)/i.test(clean)) {
-    return '';
-  }
-  return leaksAnswer(clean, q) ? '' : clean;
-}
-
 function cleanTopicTitle(topic) {
   if (!topic || !topic.title) return '';
   return String(topic.title)
@@ -165,7 +148,7 @@ function cleanTopicTitle(topic) {
     .trim();
 }
 
-/** Konu başlığı soruyla gerçekten ilgili mi? Soru-konu bağı yanlışsa çerçeve yanıltmasın. */
+/** Konu başlığı soruyla gerçekten ilgili mi? Soru-konu bağı yanlışsa ipucu yanıltmasın. */
 function topicMatchesQuestion(topic, q) {
   if (!topic) return false;
   const tw = new Set(contentWords(cleanTopicTitle(topic)).map(w => w.slice(0, 5)));
@@ -173,32 +156,6 @@ function topicMatchesQuestion(topic, q) {
   const body = [q.stem, q.explanation, q.legalBasis, ...(q.options || []).map(o => o && o.text)].join(' ');
   for (const w of contentWords(body)) if (tw.has(w.slice(0, 5))) return true;
   return false;
-}
-
-/** Kademe 1: Şema ve çerçeve (ders + güvenli konu + güvenli kanun/madde künyesi). */
-function buildLevel1(q) {
-  const rawSubj = subjectName(q.subjectId);
-  const subj = rawSubj && !leaksAnswer(rawSubj, q) ? rawSubj : '';
-  const topicRaw = q.topicId ? topicById.get(q.topicId) : null;
-  const topic = topicMatchesQuestion(topicRaw, q) ? topicRaw : null;
-  let topicLabel = cleanTopicTitle(topic);
-  if (topicLabel && leaksAnswer(topicLabel, q)) {
-    const broader = topicLabel.split(/[:\/]/)[0].trim();
-    topicLabel = broader && !leaksAnswer(broader, q) ? broader : '';
-  }
-  const basis = extractSafeBasis(q);
-  const parts = [subj, topicLabel, basis].filter(Boolean);
-  let line = parts.join(' · ');
-  if (!line || leaksAnswer(line, q)) {
-    line = basis && !leaksAnswer(basis, q) ? basis : 'İlgili hukuk kuralının kapsamını ve istisnasını yokla';
-  }
-  return {
-    subject: subj,
-    topicId: topic && topicLabel ? (topic.id || q.topicId) : '',
-    topic: topicLabel,
-    basis,
-    line
-  };
 }
 
 function hashStr(s) {
@@ -221,27 +178,24 @@ function premiseList(q) {
   return [...set].sort((x, y) => ROMAN_VAL[x] - ROMAN_VAL[y]);
 }
 
-/** Kademe 2 (yön): öncüllü soruda bir öncülün durumu, diğerlerinde soru tipine göre okuma yönü. */
-function buildLevel2(q) {
-  const ansRaw = correctOptionText(q);
-  const roman = isRomanOption(ansRaw);
-  const prem = roman ? premiseList(q) : [];
-  if (roman && prem.length >= 3) {
-    const truth = new Set(String(ansRaw).match(/\b(IV|V|I{1,3})\b/gi).map(x => x.toUpperCase()));
-    const seed = hashStr(String(q.id || q.stem || 'q'));
-    const ord = [...prem].sort((a, b) => ((seed ^ (ROMAN_VAL[a] * 2654435761)) >>> 0) - ((seed ^ (ROMAN_VAL[b] * 2654435761)) >>> 0));
-    const say = r => `${r}. öncül ${truth.has(r) ? 'doğru' : 'yanlış'}`;
-    return { tag: 'Öncül', line: say(ord[0]), more: ord.length >= 4 ? `${say(ord[0])} · ${say(ord[1])}` : '' };
-  }
-  const { ask } = splitStem(q.stem || '');
-  const neg = detectNegativeStem(ask);
-  if (neg.isNegative) {
-    return { tag: 'Yön', line: `Ters kök (${neg.match}): doğru ifadeleri ayıkla, kurala aykırı tek ifadeyi bul.`, more: '' };
-  }
-  if (roman) {
-    return { tag: 'Yön', line: 'Öncülleri tek tek kesin doğru ya da kesin yanlış diye ayır.', more: '' };
-  }
-  return { tag: 'Yön', line: 'Doğru olan ifadeyi arıyorsun: şıkları kökle tek tek karşılaştır, ayrıldıkları şarta bak.', more: '' };
+/** Soruyla gerçekten ilgili konu kartı; bağ yanlışsa null. */
+function safeTopic(q) {
+  const raw = q.topicId ? topicById.get(q.topicId) : null;
+  return topicMatchesQuestion(raw, q) ? raw : null;
+}
+
+/** HMGS madde numarası sormaz: ipucu metninden kanun/madde künyesini siler. */
+const ARTICLE_REF = /\b(?:[A-ZÇĞİÖŞÜ]{2,8}\s+)?(?:m|md)\.\s*\d+(?:\/\d+)?(?:-\d+)?(?:\s*(?:vd\.|ve\s+devamı))?/g;
+const ARTICLE_LEFT = /\b(?:m|md)\.\s*\d|\bmadde\s*\d|\b\d{3,4}\s+sayılı\b/i;
+
+function stripArticleRefs(s) {
+  return String(s || '')
+    .replace(/\s*\([^)]*\b(?:m|md)\.\s*\d[^)]*\)/g, '')
+    .replace(ARTICLE_REF, '')
+    .replace(/\s+([,.;:])/g, '$1')
+    .replace(/\(\s*\)/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 }
 
 /** Açıklama veya kural metnindeki doğru şık/sayı parçalarını "___" ile maskeler. */
@@ -253,164 +207,179 @@ function maskRuleSentence(raw, q) {
     .trim();
   if (!s) return '';
 
-  // Şık harfi veya "Ezber:" ön eklerini temizle
   s = s.replace(/^(?:(?:ezber|not|dikkat|kural|özet)\s*[:\-]\s*)/i, '');
   s = s.replace(/^(?:doğru\s+(?:cevap|şık|seçenek)\s*[A-E](?:'dir|'dır|'dur|'dür)?[.,:;]?\s*)/i, '');
   s = s.replace(/\b[A-E]\s*(?:şıkkı|seçeneği)\s*(?:doğrudur|yanlıştır|doğru|yanlış)[.,:;]?\s*/gi, '');
+  s = stripArticleRefs(s);
 
   const ansRaw = correctOptionText(q);
   const ansN = normTr(ansRaw);
   const stemN = normTr(q.stem || '');
 
-  // Birebir doğru şık ifadesini boşluğa çevir
   if (ansRaw && ansRaw.length >= 3 && !isRomanOption(ansRaw) && !stemN.includes(ansN)) {
-    const exactRe = new RegExp(escapeRe(ansRaw), 'gi');
-    s = s.replace(exactRe, '___');
+    s = s.replace(new RegExp(escapeRe(ansRaw), 'gi'), '___');
   }
 
-  // Doğru şıktaki kökte olmayan sayı/süre/kesirleri boşluğa çevir
   const ansNums = numberTokens(ansRaw).filter(num => !stemN.includes(num));
   for (const num of ansNums) {
-    const re = new RegExp(`(?<![0-9])${escapeRe(num)}(?![0-9])`, 'gi');
-    s = s.replace(re, '___');
+    s = s.replace(new RegExp(`(?<![0-9])${escapeRe(num)}(?![0-9])`, 'gi'), '___');
   }
 
-  // Çift boşlukları toparla
   s = s.replace(/(?:___\s*){2,}/g, '___ ').replace(/\s{2,}/g, ' ').trim();
   return s;
 }
 
-/** Kademe 3: Boşluk doldurmalı kural ipucu (asla doğru şıkkı sızdırmaz). */
-function buildLevel3(q) {
-  const ansRaw = correctOptionText(q);
-  const isRoman = isRomanOption(ansRaw);
+/**
+ * KADEME 1 — ODAK: "hangi kural?" Yalnız kavram/konu adı (madde numarası YOK) ve
+ * kök ters soruyorsa tek satır uyarı. Cevabı değil, hangi çekmecede aranacağını gösterir.
+ */
+function buildFocus(q) {
+  const topic = safeTopic(q);
+  let label = cleanTopicTitle(topic);
+  // Başlıkta ":" sonrası genelde kanun/madde dökümü gelir ("Vergi Suçları: VUK m. 359 Bentleri…"): yalnız kavram kalır.
+  if (label.includes(':')) label = label.split(':')[0].trim();
+  label = stripArticleRefs(label);
+  if (ARTICLE_LEFT.test(label)) label = '';
+  if (label && leaksAnswer(label, q)) {
+    const broader = label.split(/[:\/]/)[0].trim();
+    label = broader && !leaksAnswer(broader, q) ? broader : '';
+  }
+  let tag = 'Konu';
+  if (!label) {
+    const subj = subjectName(q.subjectId);
+    if (subj && !leaksAnswer(subj, q)) { label = subj; tag = 'Ders'; }
+  }
+  const { ask } = splitStem(q.stem || '');
+  const neg = detectNegativeStem(ask);
+  const note = neg.isNegative ? `Ters kök (${neg.match}): kurala aykırı olanı arıyorsun.` : '';
+  if (!label && !note) return null;
+  return {
+    tag: label ? tag : 'Dikkat',
+    text: label || note,
+    note: label ? note : '',
+    topicId: label && topic && tag === 'Konu' ? (topic.id || q.topicId) : ''
+  };
+}
 
-  // 1. Öncelik: Açıklamadan maskelenmiş çekirdek kural cümlesi (Roma rakamlı öncül sorusu değilse)
-  if (!isRoman && q.explanation) {
-    const sents = splitSentences(String(q.explanation).replace(/\n+/g, ' '));
-    for (const raw of sents) {
+/**
+ * KADEME 2 — KURAL: boşluk doldurmalı hatırlama (generation effect). Öncüllü soruda
+ * tek öncülün durumu. Kaynak sırası: açıklama → konu kartı → sınav tuzağı.
+ * Gerçek içerik bulunamazsa null: boş cümleyle kademe doldurulmaz.
+ */
+function buildRule(q) {
+  const ansRaw = correctOptionText(q);
+
+  if (isRomanOption(ansRaw)) {
+    const prem = premiseList(q);
+    if (prem.length < 2) return null;
+    const truth = new Set(String(ansRaw).match(/\b(IV|V|I{1,3})\b/gi).map(x => x.toUpperCase()));
+    const seed = hashStr(String(q.id || q.stem || 'q'));
+    const pick = [...prem].sort((a, b) => ((seed ^ (ROMAN_VAL[a] * 2654435761)) >>> 0) - ((seed ^ (ROMAN_VAL[b] * 2654435761)) >>> 0))[0];
+    return { tag: 'Öncül', text: `${pick}. öncül ${truth.has(pick) ? 'doğru' : 'yanlış'}`, rule: false };
+  }
+
+  if (q.explanation) {
+    for (const raw of splitSentences(String(q.explanation).replace(/\n+/g, ' '))) {
       if (/\b[A-E]\s*(?:şıkkı|seçeneği)\b/i.test(raw)) continue;
       if (raw.length < 30 || raw.length > 260) continue;
       const masked = maskRuleSentence(raw, q);
-      if (masked.length >= 28 && !leaksAnswer(masked, q)) {
-        return { text: masked, source: 'Kural ipucu' };
+      if (masked.length >= 28 && !ARTICLE_LEFT.test(masked) && !leaksAnswer(masked, q)) {
+        return { tag: 'Kuralı tamamla', text: masked, rule: true };
       }
     }
   }
 
-  // 2. Öncelik: Konu kartının soruya eşleşen alt kuralı (detail veya text)
-  const topicRaw = q.topicId ? topicById.get(q.topicId) : null;
-  const topic = topicMatchesQuestion(topicRaw, q) ? topicRaw : null;
+  const topic = safeTopic(q);
   if (topic) {
     const chunk = matchRuleChunk(q, topic);
     if (chunk) {
       for (const field of [chunk.detail, chunk.text]) {
         if (!field) continue;
-        const firstSent = splitSentences(String(field))[0] || String(field);
-        const masked = maskRuleSentence(firstSent.slice(0, 220), q);
-        if (masked.length >= 25 && !leaksAnswer(masked, q)) {
-          return { text: masked, source: 'Konu kuralı' };
+        const first = splitSentences(String(field))[0] || String(field);
+        const masked = maskRuleSentence(first.slice(0, 220), q);
+        if (masked.length >= 25 && !ARTICLE_LEFT.test(masked) && !leaksAnswer(masked, q)) {
+          return { tag: 'Kuralı tamamla', text: masked, rule: true };
         }
       }
     }
   }
 
-  // 3. Öncelik: Notlar eşleşmesindeki güvenli sınav tuzağı (yalnız "Kurulan" tuzağı)
   try {
     const notlar = ilgiliNotlar(q, { en: 1 });
-    if (notlar && notlar.length) {
-      const o = notlar[0];
-      if (o.tur === 'tuzak' && o.veri && typeof o.veri === 'object' && o.veri.y) {
-        const cand = `Sık kurulan tuzak: ${String(o.veri.y).replace(/\*\*/g, '')}`;
-        if (!leaksAnswer(cand, q)) return { text: cand, source: 'Sınav tuzağı' };
+    const o = notlar && notlar[0];
+    if (o && o.tur === 'tuzak' && o.veri && typeof o.veri === 'object' && o.veri.y) {
+      const cand = stripArticleRefs(String(o.veri.y).replace(/\*\*/g, ''));
+      if (cand.length >= 20 && !ARTICLE_LEFT.test(cand) && !leaksAnswer(cand, q)) {
+        return { tag: 'Sık tuzak', text: cand, rule: true };
       }
     }
   } catch (_) {}
 
-  // 4. Güvenli yapısal yönlendirme (sıfır sızıntı garantisi)
-  const { ask } = splitStem(q.stem || '');
-  const neg = detectNegativeStem(ask);
-  if (isRoman) {
-    const n = (ansRaw.match(/\b(?:IV|V|I{1,3})\b/gi) || []).length;
-    const l2 = buildLevel2(q);
-    if (l2.more) return { text: l2.more, source: 'Öncüller' };
-    return {
-      text: n ? `Doğru öncül sayısı: ${n}. Öncülleri tek tek sına; sayıya uymayan şıklar düşer.` : 'Öncülleri tek tek kesin doğru ya da kesin yanlış diye ayır.',
-      source: 'Öncül sayısı'
-    };
-  }
-  if (neg.isNegative) {
-    return {
-      text: `Bu soru ters kök (${neg.match}). Dört doğru ifadeyi ayıklayıp kurala aykırı tek istisnayı veya süre/merci kaymasını yakala.`,
-      source: 'Çözüm yönü'
-    };
-  }
-  return {
-    text: 'Kalan seçenekler arasındaki tek şart farkına (süre başlangıcı, yetkili merci veya şekil koşulu) odaklan.',
-    source: 'Çözüm yönü'
-  };
+  return null;
 }
 
 /**
- * Bir soru için 3 kademeli ipucu paketini hazırlar.
- * @param {object} q
- * @param {string[]} [alreadyStruck]
+ * Bir soru için ipucu paketi. Her kademe GERÇEK bilgi taşır; taşıyamıyorsa hiç
+ * üretilmez (süs kademe yok). Sayı 0-2 arası değişir.
+ * @returns {{levels: object[], max: number}}
  */
 export function buildHints(q) {
-  return { l1: buildLevel1(q), l2: buildLevel2(q), l3: buildLevel3(q) };
+  const levels = [];
+  const focus = buildFocus(q);
+  if (focus) levels.push(focus);
+  const rule = buildRule(q);
+  if (rule) levels.push(rule);
+  return { levels, max: levels.length };
 }
 
 /** Eski çağrılar için boş bırakıldı: ipucu artık şık çizmez. */
 export function applyHintEliminations() {}
 
 /**
- * Soru kartı içine gömülen sakin, 3 kademeli ipucu panelini üretir.
+ * Soru kartı içine gömülen sakin ipucu paneli.
  * @param {object} pack  buildHints() çıktısı
- * @param {number} level 1 | 2 | 3
+ * @param {number} level 1..pack.max (içerik yoksa 1: boş durum)
  * @param {{stepAct:string, closeAct:string, aiAct:string}} acts
  */
 export function hintPanelHTML(pack, level, acts) {
   if (!pack || !level) return '';
-  const lvl = Math.max(1, Math.min(3, level));
-  const dots = [1, 2, 3].map(i => `<span class="ipucu-step-dot${i <= lvl ? ' on' : ''}"></span>`).join('');
-  const nextLabel = lvl === 1
-    ? 'Yön ipucu'
-    : (lvl === 2 ? 'Kural ipucunu göster' : '');
+  const max = pack.max;
+  const lvl = Math.max(1, Math.min(Math.max(1, max), level));
+  const shown = pack.levels.slice(0, lvl);
+  const topicId = (pack.levels.find(l => l.topicId) || {}).topicId || '';
+  const dots = max > 1
+    ? `<span class="ipucu-steps" aria-label="Kademe ${lvl} / ${max}">${pack.levels.map((_, i) => `<span class="ipucu-step-dot${i < lvl ? ' on' : ''}"></span>`).join('')}</span>`
+    : '';
+  const more = max > lvl ? pack.levels[lvl] : null;
+  const moreLabel = more ? (more.rule ? 'Kuralı göster' : (more.tag === 'Öncül' ? 'Öncül ipucu' : 'Sonraki ipucu')) : '';
+
+  const rows = shown.length ? shown.map(l => `
+        <div class="ipucu-row${l.rule ? ' is-rule' : ''}">
+          <span class="ipucu-tag">${esc(l.tag)}</span>
+          <span class="ipucu-val">${esc(l.text)}${l.note ? `<span class="ipucu-note">${esc(l.note)}</span>` : ''}</span>
+        </div>`).join('')
+    : `<div class="ipucu-row"><span class="ipucu-val">Bu soru için ayrı bir ipucu yok. Konudan hatırlamaya çalış; olmazsa yapay zekaya kopyala.</span></div>`;
 
   return `
-    <div class="ipucu-panel" id="ipucu-panel" role="region" aria-label="Kademeli ipucu">
+    <div class="ipucu-panel" id="ipucu-panel" role="region" aria-label="İpucu">
       <div class="ipucu-head">
         <div class="ipucu-title-wrap">
           <span class="ipucu-k">İpucu</span>
-          <span class="ipucu-steps" aria-label="Kademe ${lvl} / 3">${dots}</span>
+          ${dots}
         </div>
         <div class="ipucu-head-acts">
           <button type="button" class="ipucu-ai-link" data-act="${esc(acts.aiAct)}" title="Soruyu ve beş şıkkı yapay zeka ipucu istemi olarak kopyala (G)">Yapay zekaya kopyala <span class="kbd">G</span></button>
           <button type="button" class="ipucu-close" data-act="${esc(acts.closeAct)}" aria-label="İpucunu gizle" title="Gizle">✕</button>
         </div>
       </div>
-      <div class="ipucu-body">
-        <div class="ipucu-row">
-          <span class="ipucu-tag">Çerçeve</span>
-          <span class="ipucu-val">${esc(pack.l1.line)}</span>
-        </div>
-        ${lvl >= 2 ? `
-        <div class="ipucu-row">
-          <span class="ipucu-tag">${esc(pack.l2.tag)}</span>
-          <span class="ipucu-val">${esc(pack.l2.line)}</span>
-        </div>` : ''}
-        ${lvl >= 3 ? `
-        <div class="ipucu-row is-rule">
-          <span class="ipucu-tag">${esc(pack.l3.source)}</span>
-          <span class="ipucu-val">${esc(pack.l3.text)}</span>
-        </div>` : ''}
+      <div class="ipucu-body">${rows}
       </div>
-      ${nextLabel || pack.l1.topicId ? `
+      ${moreLabel || topicId ? `
       <div class="ipucu-foot">
-        ${nextLabel ? `<button type="button" class="btn btn-2 btn-s ipucu-more-btn" data-act="${esc(acts.stepAct)}">
-          <span>${esc(nextLabel)}</span><span class="kbd">H</span>
+        ${moreLabel ? `<button type="button" class="btn btn-2 btn-s ipucu-more-btn" data-act="${esc(acts.stepAct)}">
+          <span>${esc(moreLabel)}</span><span class="kbd">H</span>
         </button>` : ''}
-        ${pack.l1.topicId ? `<button type="button" class="btn btn-s ipucu-read-btn" data-act="go-flow-topic" data-topic="${esc(pack.l1.topicId)}" title="Konuyu okumak için Konular ekranına geçer; soruya sonra dönersin">Konuyu oku</button>` : ''}
+        ${topicId ? `<button type="button" class="btn btn-s ipucu-read-btn" data-act="go-flow-topic" data-topic="${esc(topicId)}" title="Konuyu okumak için Konular ekranına geçer; soruya sonra dönersin">Konuyu oku</button>` : ''}
       </div>` : ''}
     </div>`;
 }
