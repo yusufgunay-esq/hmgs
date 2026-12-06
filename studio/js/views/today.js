@@ -247,7 +247,7 @@ function rotaHTML(r, k, rt) {
       + `<button class="btn${primaryOutline}" data-act="rota-go" data-step="${esc(s.id)}">${esc(s.tur === 'deneme' ? 'Denemeyi başlat' : s.cta)}</button>`;
   }
 
-  const satirlar = r.adimlar.map(a => {
+  const satirListe = r.adimlar.map(a => {
     if (a.tur === 'mola') {
       return `<div class="rota-mola" title="${esc(a.neden || '')}">
           <span class="rota-mola-line" aria-hidden="true"></span>
@@ -283,7 +283,7 @@ function rotaHTML(r, k, rt) {
               : 'Başla';
     const btn = a.bilgi || a.bitti || a === s ? ''
       : `<button class="btn btn-2 btn-s" data-act="rota-go" data-step="${esc(a.id)}">${btnLabel}</button>`;
-    const meta = !a.bilgi && a.alt && r.D > 4 ? `<div class="rota-meta">${esc(a.alt)}</div>` : '';
+    const meta = ''; // sakin ekran: ikinci satır yok, açıklama ipucunda (adhd-tasarim.md)
     const ipucu = a.bilgi ? a.neden : (a.neden || a.alt || '');
     return `<div class="rota-row ${st}"${ipucu ? ` title="${esc(ipucu)}"` : ''}>
         <span class="rota-dot" aria-hidden="true"></span>
@@ -291,7 +291,23 @@ function rotaHTML(r, k, rt) {
         <div class="rota-count">${esc(sayi)}</div>
         <div class="rota-act">${btn}</div>
       </div>`;
-  }).join('');
+  });
+
+  // SAKİN BUGÜN (6 Aralık 2026, adhd-tasarim.md): kahraman + yalnız sıradaki 2 adım görünür;
+  // bitenler ve gerisi "Günün tamamı" çekmecesinde. Karar sırası değişmedi.
+  const nowIdx = r.adimlar.indexOf(s);
+  const gorunen = [];
+  const katli = [];
+  let sayac = 0;
+  r.adimlar.forEach((a, n) => {
+    if (a.tur === 'mola') { (sayac >= 2 ? katli : []).push(satirListe[n]); return; }
+    if (a === s) return;
+    const bekliyor = !a.bitti && !a.bilgi && n > nowIdx;
+    if (bekliyor && sayac < 2) { gorunen.push(satirListe[n]); sayac++; }
+    else katli.push(satirListe[n]);
+  });
+  const satirlar = gorunen.join('')
+    + (katli.length ? `<details class="rota-tum"><summary>Günün tamamı · ${katli.length}</summary>${katli.join('')}</details>` : '');
 
   const receteOzet = r.recete ? (() => {
     const p = [];
