@@ -3873,6 +3873,7 @@ button.akim-round:hover {
   white-space: nowrap;
 }
 .ipucu-val { min-width: 0; color: var(--ink); }
+.ipucu-note { display: block; margin-top: 0.15rem; color: var(--ink-2, var(--ink)); font-size: 0.9em; opacity: 0.85; }
 .ipucu-foot { margin-top: 0.6rem; display: flex; align-items: center; gap: 0.5rem; }
 .ipucu-more-btn { display: inline-flex; align-items: center; gap: 0.4rem; }
 
