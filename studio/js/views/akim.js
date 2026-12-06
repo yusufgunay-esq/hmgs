@@ -1026,22 +1026,11 @@ export function stepHint() {
   if (!A || A.answered) return 0;
   const q = A.queue[0];
   if (!q) return 0;
-  if (!A.hintPack) A.hintPack = buildHints(q, struckKeys());
+  if (!A.hintPack) A.hintPack = buildHints(q);
   if (A.hintHidden) {
     A.hintHidden = false;
   } else if (A.hintLevel < 3) {
     A.hintLevel += 1;
-  }
-  // Kademe 2 şıkları eler; örtük hatırlama perdesi açıksa şıkları göster ki eleme görünsün
-  if (A.hintLevel >= 2) {
-    if (!A.revealed) revealOptions();
-    const elim = A.hintPack.l2.eliminate || [];
-    applyHintEliminations('#view-akim', elim);
-    if (A.armed && elim.includes(A.armed)) {
-      A.armed = null;
-      $$opts().forEach(b => b.classList.remove('armed'));
-      const bet = $('#akim-bet'); if (bet) bet.hidden = true;
-    }
   }
   // Yardımla çözülen soru SRS'te bahse girmez, ~10 soru sonra yardımsız geri gelir
   A.geminiAskedPreAnswer = true;
