@@ -21,7 +21,10 @@ import { openDers as notlarAc } from './notlar.js';
 import { splitExplanation, negativeBannerHTML, highlightAnchorsHTML } from '../adhd.js';
 
 let cur = { subjectId: 'medeni_hukuk', topicId: null };
-const ui = { menu: false, toc: false, q: '', sinav: false, sinavTum: true, mod: null, modTopic: null };
+const ODAK_KEY = 'hmgs_odak_okuma';
+let odakKayit = true;
+try { odakKayit = localStorage.getItem(ODAK_KEY) !== '0'; } catch (_) { /* yok say */ }
+const ui = { odak: odakKayit, menu: false, toc: false, q: '', sinav: false, sinavTum: true, mod: null, modTopic: null };
 const inlineAns = new Map(); // topicId -> { qId, chosen }
 /* Önce hatırla (3 Aralık 2026): konu ilk okunuşta açık metindir. Başka bir
    gün geri gelinirse kalın çekirdekler boşluk olur; kişi zihninde doldurur,
@@ -174,8 +177,9 @@ export function render() {
   host.innerHTML = `
     ${!ui.sinav && t ? '<div class="sd-read-bar" aria-hidden="true"><i></i></div>' : ''}
     <div class="wrap">
-      <div class="flow-layout${ui.toc ? ' toc-open' : ''}${ui.sinav ? ' sinav' : ''}">
+      <div class="flow-layout${ui.toc ? ' toc-open' : ''}${ui.sinav ? ' sinav' : ''}${ui.odak && !ui.sinav && t ? ' odak' : ''}">
         ${sideHTML(list, t)}
+        ${!ui.sinav && t ? `<button type="button" class="odak-tog" data-fl="odak" title="Odak okuma: yalnız metin. Konu listesini açıp kapatır.">${ui.odak ? 'Konular' : 'Odak'}</button>` : ''}
         <div class="read">${ui.sinav ? sinavHTML() : t ? topicHTML(t, list) : '<p class="hint">Bu derste henüz konu yok.</p>'}</div>
       </div>
     </div>`;
@@ -732,6 +736,11 @@ function bagla(host) {
     if (fl === 'menu') { ui.menu = !ui.menu; render(); }
     else if (fl === 'ders') { setSubject(el.dataset.id); scrollTo({ top: 0 }); }
     else if (fl === 'toc') { ui.toc = !ui.toc; render(); }
+    else if (fl === 'odak') {
+      ui.odak = !ui.odak;
+      try { localStorage.setItem(ODAK_KEY, ui.odak ? '1' : '0'); } catch (_) { /* yok say */ }
+      render();
+    }
     else if (fl === 'mod-oku') { ui.sinav = false; render(); }
     else if (fl === 'mod-sinav') { ui.sinav = true; ui.menu = false; render(); scrollTo({ top: 0 }); }
     else if (fl === 'sinav-tum') { ui.sinavTum = el.dataset.v === '1'; render(); }
