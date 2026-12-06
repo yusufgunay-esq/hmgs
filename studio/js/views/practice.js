@@ -394,16 +394,17 @@ export function render() {
           </div>
 
           <div class="q-main-foot" id="q-actions">
-            ${S.questions.length - S.i > 1 ? `<button class="btn btn-2 btn-s" data-act="practice-park" title="Bu soruyu boş bırakmadan setin arkasına bırak (P)">Sonraya bırak <span class="kbd">P</span></button>` : ''}
-            <button class="btn btn-2 btn-s" data-act="practice-hint" title="Uygulama içi 3 kademeli ipucu: çerçeve, 2 şık eleme ve kural (H)">İpucu <span class="kbd">H</span></button>
-            <button class="btn btn-2 btn-s" data-act="dontknow">Bilmiyorum · çözümü göster</button>
-            <button class="btn btn-2 btn-s" data-act="ask-gemini" title="Soruyu ve beş şıkkı ipucu istemi olarak kopyalar — doğru şık gönderilmez (G)">İpucu İste <span class="kbd">G</span></button>
-            <button class="q-quit-link" data-act="quit">Seansı bitir</button>
-            <span class="hint">
-              <span class="kbd">A</span>–<span class="kbd">E</span> seç · <span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> bahis · <span class="kbd">H</span> ipucu · <span class="kbd">P</span> park · <span class="kbd">F</span> odak · <span class="kbd">G</span> yapay zeka
-            </span>
+            <button class="btn btn-2 btn-s" data-act="practice-hint" title="3 kademeli ipucu (H)">İpucu</button>
+            <button class="btn btn-2 btn-s" data-act="dontknow" title="Boş bırak, çözümü göster">Bilmiyorum</button>
+            <details class="q-more">
+              <summary aria-label="Diğer seçenekler" title="Diğer: sonraya bırak (P), yapay zeka (G), seansı bitir. Şık seç: A–E, bahis: 1 2 3">⋯</summary>
+              <div class="q-more-menu">
+                ${S.questions.length - S.i > 1 ? `<button class="btn btn-2 btn-s" data-act="practice-park">Sonraya bırak</button>` : ''}
+                <button class="btn btn-2 btn-s" data-act="ask-gemini">Yapay zekaya sor</button>
+                <button class="btn btn-2 btn-s" data-act="quit">Seansı bitir</button>
+              </div>
+            </details>
           </div>
-          ${topic ? `<p class="hint q-topic-hint">Bağlı konu: ${esc(topic.title)}</p>` : ''}
         </div>
         <aside class="q-side"><div id="fb"></div></aside>
       </div>
