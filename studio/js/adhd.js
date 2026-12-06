@@ -28,7 +28,8 @@ export const ADHD_DEFAULTS = Object.freeze({
   compactFeedback: true,// Önce 2 satırlık öz, D ile tam açıklama
   focusRail: false,     // Cümle odak rayı (F tuşuyla aç/kapa)
   recallFirst: false,   // Önce düşün: şıklar gizli başlar, örtük hatırlama (R tuşu)
-  cleanToday: true      // Bugün ekranında sade tek-karar düzeni
+  cleanToday: true,     // Bugün ekranında sade tek-karar düzeni
+  tempoMod: 'dengeli'   // Günlük reçete yoğunluğu: 'hafif' | 'dengeli' | 'yogun'
 });
 
 export function adhdSettings() {
@@ -40,6 +41,7 @@ export function adhdSettings() {
   // Günlük minimum (ritim.js): 0 = otomatik (koç hedefinin yarısı, 15-30).
   const dm = Math.round(Number(raw.dailyMin));
   const dailyMin = Number.isFinite(dm) && dm > 0 && dm <= 200 ? dm : 0;
+  const tempoMod = raw.tempoMod === 'hafif' || raw.tempoMod === 'yogun' ? raw.tempoMod : 'dengeli';
   return {
     roundSize,
     softCheckMin,
@@ -48,7 +50,8 @@ export function adhdSettings() {
     focusRail: !!raw.focusRail,
     recallFirst: !!raw.recallFirst,
     cleanToday: raw.cleanToday !== false,
-    dailyMin
+    dailyMin,
+    tempoMod
   };
 }
 
