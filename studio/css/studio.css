@@ -4615,3 +4615,35 @@ button.akim-round:hover {
 }
 .recete-neden summary::-webkit-details-marker { display: none; }
 .recete-neden ul { margin: 0.5rem 0 0 1.1rem; display: flex; flex-direction: column; gap: 0.35rem; line-height: 1.5; color: var(--ink-2); }
+
+/* ===== SAKİN SORU EKRANI (6 Aralık 2026) =====
+   Kullanıcı (ADHD): "bu sayfalar boğuyor, ferah olsun, focus". Soru ekranında
+   görünür eylem 2 (İpucu, Bilmiyorum); gerisi ⋯ menüsünde, kısayollar title'da.
+   Üst şeritteki araç düğmeleri ve rozet sönük, üzerine gelince açılır. */
+.q-main-foot { justify-content: center; gap: .75rem; margin-top: 1.25rem; position: relative; }
+.q-more { position: relative; }
+.q-more > summary { list-style: none; cursor: pointer; color: var(--text-3, #8a8f98);
+  padding: .3rem .7rem; border-radius: 999px; font-size: 1.1rem; line-height: 1; }
+.q-more > summary::-webkit-details-marker { display: none; }
+.q-more > summary:hover, .q-more[open] > summary { background: var(--surface-2, rgba(255,255,255,.06)); }
+.q-more-menu { position: absolute; bottom: calc(100% + .4rem); right: 0; display: flex;
+  flex-direction: column; gap: .4rem; padding: .5rem; min-width: 11rem; z-index: 20;
+  background: var(--surface, #1b1c21); border: 1px solid var(--line, rgba(255,255,255,.1));
+  border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.35); }
+.q-strip-right > .icon-btn, .q-strip-right > .chip, .q-strip-right > span { opacity: .35; transition: opacity .15s; }
+.q-strip-right:hover > *, .q-strip-right:focus-within > * { opacity: 1; }
+.q-card .opts { gap: .9rem; }
+.q-card .q-ask { margin-bottom: 1.5rem; }
+
+/* ===== SAKİN KONU EKRANI (6 Aralık 2026) =====
+   Okurken yalnız metin: başlık, kanca, bölümler. Bölüm çipleri, "Sınavda" şeridi,
+   meta satırı ve başarı rozeti katlandı; üzerine gelince/odaklanınca geri gelir.
+   Satır uzunluğu ~62 karakterle sınırlı, bölümler arası boşluk geniş. */
+.read .sd-toc, .read .fl-exam, .read .sd-meta .chip { opacity: .0; max-height: 0; overflow: hidden;
+  margin: 0; padding-top: 0; padding-bottom: 0; border-width: 0; transition: opacity .2s, max-height .25s; }
+.read .sd-meta:hover ~ .sd-toc, .read .sd-toc:hover, .read .sd-toc:focus-within,
+.read .sd-meta:hover ~ .fl-exam, .read .sd-meta:hover .chip { opacity: 1; max-height: 40rem; }
+.read .sd-meta { opacity: .55; margin-bottom: .5rem; }
+.read .dr-bolum, .read .sd-blok { max-width: 42rem; margin-left: auto; margin-right: auto; margin-top: 3.25rem; }
+.read .dr-kanca { max-width: 42rem; margin-left: auto; margin-right: auto; }
+.read .dr-bolum p { line-height: 1.85; }
