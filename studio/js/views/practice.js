@@ -775,21 +775,12 @@ export function stepHint() {
   if (!q) return 0;
   if (!S.hintPack) {
     const struck = $$opts().filter(b => b.classList.contains('struck-manual') || b.classList.contains('struck-auto')).map(b => b.dataset.key);
-    S.hintPack = buildHints(q, struck);
+    S.hintPack = buildHints(q);
   }
   if (S.hintHidden) {
     S.hintHidden = false;
   } else if (S.hintLevel < 3) {
     S.hintLevel += 1;
-  }
-  if (S.hintLevel >= 2) {
-    const elim = S.hintPack.l2.eliminate || [];
-    applyHintEliminations('#view-practice', elim);
-    if (S.armed && elim.includes(S.armed)) {
-      S.armed = null;
-      $$opts().forEach(b => b.classList.remove('armed'));
-      const bet = $('#pr-bet'); if (bet) bet.hidden = true;
-    }
   }
   S.geminiAskedPreAnswer = true;
   paintBet();
@@ -935,94 +926,49 @@ function renderSummary(host) {
   const wrongs = done.filter(r => !r.ok);
   const logics = done.filter(r => r.logicGuess);
 
+  const wrongIds = new Set(wrongs.map(r => r.qId));
+  const tekrar = [...wrongs, ...logics.filter(r => !wrongIds.has(r.qId))];
+  const satir = r => {
+    const q = S.questions.find(x => x.id === r.qId);
+    const t = q?.topicId ? topicById.get(q.topicId) : null;
+    const stem = (q?.stem || '').replace(/\s+/g, ' ');
+    return `<div class="subj"${r.logicGuess && r.ok ? ' style="border-left:3px solid var(--warn)"' : ''}>
+      <div>
+        <div class="subj-name">${esc(stem.slice(0, 80))}${stem.length > 80 ? '…' : ''}</div>
+        <div class="subj-meta">${esc(subjectName(q?.subjectId))}${r.logicGuess && r.ok ? ' · mantıkla geçildi' : ''}</div>
+      </div>
+      <div class="subj-right">
+        ${t ? `<button class="btn btn-2 btn-s" data-act="go-flow-topic" data-topic="${esc(t.id)}">Konuyu oku</button>` : ''}
+      </div>
+    </div>`;
+  };
+  const oran = S.clock && S.clock.focusRatio != null ? Math.round(S.clock.focusRatio * 100) : null;
+  const dusukOdak = oran != null && oran < 55 && S.clock.wallMinutes >= 5;
+
   host.innerHTML = `
     <div class="wrap-read">
-      <h1 class="page">Seans bitti</h1>
-      <p class="page-sub">${esc(S.label)} · ${done.length} soru</p>
-      ${S.karmaMeta && S.karmaMeta.gaps && S.karmaMeta.gaps.length ? `
-        <div class="card" style="margin-bottom:1.25rem">
-          <div class="metric-k">Bu dersleri karma set taşıyamıyor</div>
-          <p class="hint" style="margin:.4rem 0 .6rem">
-            Havuzda yeterli soru yok, sınavda ise
-            ${S.karmaMeta.gaps.reduce((a, g) => a + g.examQ, 0)} soru ediyorlar.
-            Bunlar kâğıttan çalışılacak; uygulama sessizce atlamıyor.
-          </p>
-          <div class="chip-row">
-            ${S.karmaMeta.gaps.map(g => `<span class="chip amber">${esc(g.name)} · sınavda ${g.examQ}, havuzda ${g.pool}</span>`).join('')}
-          </div>
-        </div>` : ''}
+      <h1 class="page">${ok} / ${clean.length || done.length} doğru</h1>
+      <p class="page-sub">${esc(S.label)} · ortalama ${Math.round(avg)} sn${avg > TARGET_SEC ? ` (hedef ${TARGET_SEC})` : ''}</p>
 
-      <div class="grid grid-3" style="margin-bottom:1.5rem">
-        <div class="metric">
-          <div class="metric-k">Doğruluk</div>
-          <div class="metric-v">%${acc}</div>
-          <div class="metric-n">${ok} / ${done.length} doğru</div>
-        </div>
-        <div class="metric">
-          <div class="metric-k">Ortalama süre</div>
-          <div class="metric-v" style="${avg > TARGET_SEC ? 'color:var(--warn)' : 'color:var(--ok)'}">${Math.round(avg)}<span style="font-size:0.9rem;font-weight:600"> sn</span></div>
-          <div class="metric-n">hedef ${TARGET_SEC} sn</div>
-        </div>
-        <div class="metric">
-          <div class="metric-k">Tekrar sırasına giren</div>
-          <div class="metric-v">${wrongs.length + logics.length}</div>
-          <div class="metric-n">${wrongs.length} yanlış${logics.length ? `, ${logics.length} mantık` : ''}</div>
-        </div>
-      </div>
-
-      ${seansSeridiHTML(S.clock)}
-
-      ${avg > TARGET_SEC ? `<div class="trap"><div class="lbl">Hız notu</div><p>Ortalaman hedefin üstünde. Sınavda 120 soru için soru başına ortalama 75 saniyen var; doğruluk yerleştiyse bundan sonraki iş hızı düşürmek.</p></div>` : ''}
-      ${slowest && slowest.ms / 1000 > TARGET_SEC * 2 ? `<p class="hint">En uzun süren soru: ${esc(slowest.qId)} · ${fmtSec(slowest.ms / 1000)}</p>` : ''}
-
-      ${wrongs.length ? `
-        <div class="section-label">Yanlış yaptıkların</div>
-        ${wrongs.map(r => {
-          const q = S.questions.find(x => x.id === r.qId);
-          const t = q?.topicId ? topicById.get(q.topicId) : null;
-          return `<div class="subj">
-            <div>
-              <div class="subj-name">${esc((q?.stem || '').slice(0, 95))}${(q?.stem || '').length > 95 ? '…' : ''}</div>
-              <div class="subj-meta">${esc(subjectName(q?.subjectId))}${t ? ' · ' + esc(t.title) : ' · konuya bağlı değil'}</div>
-            </div>
-            <div class="subj-right">
-              ${t ? `<button class="btn btn-2 btn-s" data-act="go-flow-topic" data-topic="${esc(t.id)}">Konuyu oku</button>` : ''}
-            </div>
-          </div>`;
-        }).join('')}` : ''}
-
-      ${logics.length ? `
-        <div class="section-label">Mantıkla çözülenler (Teorik Açıklar)</div>
-        ${logics.map(r => {
-          const q = S.questions.find(x => x.id === r.qId);
-          const t = q?.topicId ? topicById.get(q.topicId) : null;
-          return `<div class="subj" style="border-left: 3px solid var(--warn)">
-            <div>
-              <div class="subj-name">${esc((q?.stem || '').slice(0, 95))}${(q?.stem || '').length > 95 ? '…' : ''}</div>
-              <div class="subj-meta">${esc(subjectName(q?.subjectId))}${t ? ' · ' + esc(t.title) : ' · konuya bağlı değil'} · <span style="color:var(--warn);font-weight:600">Mantıkla Geçildi</span></div>
-            </div>
-            <div class="subj-right">
-              ${t ? `<button class="btn btn-2 btn-s" data-act="go-flow-topic" data-topic="${esc(t.id)}">Konuyu oku</button>` : ''}
-            </div>
-          </div>`;
-        }).join('')}` : ''}
-
-
-      ${syncPanelHTML()}
-
-      <!-- Buton sırası bilinçli: önce hep "devam et", sonuncu ve en sönük "çık"
-           (18 Eylül 2026, kullanıcı talimatı — stüdyo hep soru çözmeye
-           yönlendirmeli, sayfadan çıkmaya değil). Kapanmayan akışa geçmek
-           birincil; aynı türden sabit set ikincil; Bugün'e dönmek düz metin
-           bağlantısı — kaldırılmadı, yalnız görsel ağırlığı en düşük. -->
-      <div class="btn-row" style="margin-top:2rem;margin-bottom:0.75rem">
+      <div class="btn-row" style="margin:1.25rem 0 1.5rem">
         ${rotaSeansi(S.tag)
           ? `<button class="btn" data-act="rota-next">Rotada sıradaki adım</button>
              <button class="btn btn-2" data-act="continue-flow">Akışa geç</button>`
-          : `<button class="btn" data-act="continue-flow">Akışa Devam Et</button>
-             <button class="btn btn-2" data-act="again">Aynı türden bir set daha</button>`}
+          : `<button class="btn" data-act="continue-flow">Devam et</button>
+             <button class="btn btn-2" data-act="again">Bir set daha</button>`}
       </div>
-      <button class="btn-link" data-act="go-today">Bugün ekranına dön</button>
+
+      ${tekrar.length ? `
+        <div class="section-label">Tekrara giren · ${tekrar.length}</div>
+        ${tekrar.slice(0, 4).map(satir).join('')}
+        ${tekrar.length > 4 ? `<details class="bakim" style="margin-top:.5rem"><summary class="hint">${tekrar.length - 4} soru daha</summary>${tekrar.slice(4).map(satir).join('')}</details>` : ''}` : ''}
+
+      ${dusukOdak ? `<p class="hint" style="margin-top:1.25rem">Bu seansta ekran başında ${S.clock.wallMinutes} dk geçti ama soru çözme ${S.clock.activeMinutes} dk; odak %${oran}.</p>` : ''}
+      ${S.karmaMeta && S.karmaMeta.gaps && S.karmaMeta.gaps.length ? `<p class="hint" style="margin-top:1.25rem">Karma set bu dersleri taşıyamıyor, kâğıttan çalış: ${S.karmaMeta.gaps.map(g => esc(g.name)).join(', ')}.</p>` : ''}
+
+      ${syncPanelHTML()}
+
+      <button class="btn-link" data-act="go-today" style="margin-top:1.5rem">Bugün ekranına dön</button>
     </div>`;
 }
 
@@ -1053,42 +999,23 @@ function syncPanelHTML() {
   const btnLabel = sent ? 'Gönderildi ✓' : busy ? 'Gönderiliyor…' : pending ? 'Şimdi gönder' : 'Notu kaydet ve tekrar dene';
 
   return `
-    <div class="card" style="margin-top:2rem" id="sync-panel">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;margin-bottom:0.6rem;flex-wrap:wrap">
-        <div style="font-size:0.7rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--ink-3)">HMGS Takip</div>
-        ${chip}
+    <details class="bakim" id="sync-panel" style="margin-top:1.5rem"${sent ? '' : ''}>
+      <summary class="hint" style="cursor:pointer">Takip kaydı: ${sent ? 'gönderildi ✓' : busy ? 'gönderiliyor…' : pending ? 'birazdan kendiliğinden gönderilecek' : 'cihazda bekliyor'} · not ekle</summary>
+      <div style="margin-top:.75rem">
+        <textarea id="sess-note" rows="2" placeholder="Nasıl geçti, hangi konu takıldı? (isteğe bağlı)"
+          style="width:100%;padding:0.6rem 0.75rem;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:0.95rem;resize:vertical;background:var(--bg);color:inherit;margin-bottom:0.5rem"
+          ${sent ? 'disabled' : ''}>${esc(S.note || '')}</textarea>
+        <textarea id="sess-highlight" rows="2" placeholder="Öğrendiğin incelik (isteğe bağlı)"
+          style="width:100%;padding:0.6rem 0.75rem;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:0.95rem;resize:vertical;background:var(--bg);color:inherit"
+          ${sent ? 'disabled' : ''}>${esc(S.highlights || '')}</textarea>
+        <div class="btn-row" style="margin-top:0.6rem;align-items:center">
+          <button class="btn btn-2 btn-s" data-act="push-session" ${sent || busy ? 'disabled' : ''}>${sent ? 'Gönderildi ✓' : 'Notla birlikte gönder'}</button>
+          ${!sent ? `<button class="btn btn-2 btn-s" data-act="copy-session-to-takip">Panoya kopyala</button>` : ''}
+          <span id="sync-status" class="hint" style="margin:0;align-self:center">${esc(statusLine)}</span>
+        </div>
+        ${seansSeridiHTML(S.clock)}
       </div>
-      <p style="margin-bottom:0.75rem;color:var(--ink-2);font-size:0.9rem">${pending
-        ? 'Bu seansın ders kırılımı birazdan kendiliğinden çalışma kaydına gönderilecek. Önce bir not düşmek istersen birkaç saniyen var (nasıl geçti, hangi konu takıldı).'
-        : 'Bu seansın ders kırılımı otomatik olarak çalışma kaydına gönderiliyor. İstersen bir not düş (nasıl geçtiğini sonra hatırlarsın).'}</p>
-      <label style="display:block;font-size:0.82rem;font-weight:600;color:var(--ink-2);margin-bottom:0.3rem">
-        Hissiyat Notu <span style="font-weight:400;opacity:.7">(nasıl geçti, zorluk, dikkat hataları…)</span>
-      </label>
-      <textarea id="sess-note" rows="3"
-        placeholder="Örn: Saat çok geçti, dikkat hatası yaptım (bilgi eksiği değil)."
-        style="width:100%;padding:0.6rem 0.75rem;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:0.95rem;resize:vertical;background:var(--bg);color:inherit;margin-bottom:0.75rem"
-        ${sent ? 'disabled' : ''}>${esc(S.note || '')}</textarea>
-      <label style="display:block;font-size:0.82rem;font-weight:600;color:var(--ink-2);margin-bottom:0.3rem">
-        Vurgu ve Çözüm Nüansı <span style="font-weight:400;opacity:.7">(öğrendiğin incelik, sık hata, takılınan konu…)</span>
-      </label>
-      <textarea id="sess-highlight" rows="3"
-        placeholder="Örn: Muris muvazaasında ispat yükü davalıda; Yargıtay HGK 2020."
-        style="width:100%;padding:0.6rem 0.75rem;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:0.95rem;resize:vertical;background:var(--bg);color:inherit"
-        ${sent ? 'disabled' : ''}>${esc(S.highlights || '')}</textarea>
-      <div class="btn-row" style="margin-top:0.75rem;align-items:center">
-        <button class="btn${sent ? ' btn-2' : ''}" data-act="push-session" ${sent || busy ? 'disabled' : ''}>
-          ${btnLabel}
-        </button>
-        ${!sent ? `<button class="btn btn-2" data-act="copy-session-to-takip">Panoya kopyala (Takip'e yapıştır)</button>` : ''}
-        <span id="sync-status" class="hint" style="margin:0;align-self:center">${esc(statusLine)}</span>
-      </div>
-      ${!sent ? `<p class="hint" style="margin-top:0.5rem">
-        Yerel geliştirmede Stüdyo ve Takip ayrı adreslerde (8766 / 8000) çalıştığı için
-        otomatik gönderim bazen bu ikisi arasında geçemez. Panoya kopyala düğmesi
-        Drive'a veya yerel sunucuya hiç ihtiyaç duymaz: Takip'i açtığında oradaki
-        "Stüdyo'dan İçe Aktar" ile yapıştırınca seans anında çalışma kaydına düşer.
-      </p>` : ''}
-    </div>`;
+    </details>`;
 }
 
 /**
