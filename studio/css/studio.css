@@ -4647,3 +4647,11 @@ button.akim-round:hover {
 .read .dr-bolum, .read .sd-blok { max-width: 42rem; margin-left: auto; margin-right: auto; margin-top: 3.25rem; }
 .read .dr-kanca { max-width: 42rem; margin-left: auto; margin-right: auto; }
 .read .dr-bolum p { line-height: 1.85; }
+
+/* Sakin Bugün: günün tamamı çekmecesi */
+.rota-tum > summary { list-style: none; cursor: pointer; padding: .8rem 0; font-size: .85rem; color: var(--text-3, #8a8f98); }
+.rota-tum > summary::-webkit-details-marker { display: none; }
+.rota-tum > summary::before { content: '+ '; }
+.rota-tum[open] > summary::before { content: '– '; }
+.rota-hero .recete-neden { display: none; }
+.rota-hero .rota-recete-ozet { opacity: .6; }
