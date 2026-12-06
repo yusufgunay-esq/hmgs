@@ -202,10 +202,10 @@ function rotaHTML(r, k, rt) {
   if (r.kart && (r.kart.tur === 'sinav' || r.kart.tur === 'bitti')) return sinavKarti(r);
 
   const s = r.simdi;
-  const sirali = r.adimlar.filter(a => !a.bilgi && !a.istege && !a.sinirsiz);
+  const sirali = r.adimlar.filter(a => !a.bilgi && !a.istege && (!a.sinirsiz || a.onerilen > 0));
   const isabet = r.bugun.toplam ? Math.round((r.bugun.dogru / r.bugun.toplam) * 100) : 0;
 
-  const sparkCta = r.bugun.toplam === 0
+  const sparkCta = r.bugun.toplam === 0 && (!s || (s.tur !== 'oku' && s.tur !== 'on-yoklama'))
     ? `<button class="btn adhd-spark-btn" data-act="start-spark" title="5 soruluk kısa ısınma, ~4 dk">5 soruyla başla</button>`
     : (s && s.tur === 'deneme'
         ? `<button class="btn btn-2" data-act="start-spark" title="Denemeden önce 5 soruluk kısa ısınma">5 soruyla ısın</button>`
@@ -213,43 +213,112 @@ function rotaHTML(r, k, rt) {
 
   let kicker, title, why, cta;
   if (!s) {
-    // Sınırlı adımların hepsi bitti: kahraman akış. Tavan yok, gün bir sayıyla bitmez.
     const ak = r.adimlar.find(a => a.tur === 'akis');
-    kicker = 'Akış açık';
+    kicker = r.recete ? 'Bugünün reçetesi tamam · Akış açık' : 'Akış açık';
     title = r.bugun.toplam ? `Bugün ${r.bugun.toplam} soru · isabet %${isabet}` : 'Akışa gir';
     why = ak ? ak.neden : 'Karışık, sınav biçiminde ve sonu yok.';
     cta = sparkCta + '<button class="btn" data-act="rota-go" data-step="akis">Akışa devam et</button>';
   } else {
     const no = sirali.indexOf(s) + 1;
-    const kalan = s.plan - s.yapilan;
-    kicker = sirali.length > 1 && !s.sinirsiz ? `Sırada · ${no > 0 ? no : 1} / ${sirali.length}` : 'Sırada';
-    title = s.tur === 'deneme' || s.sinirsiz ? s.baslik : `${s.baslik} · ${kalan} ${s.birim || 'soru'}`;
+    const kalan = s.sinirsiz && s.onerilen
+      ? Math.max(1, s.onerilen - (s.yapilan || 0))
+      : Math.max(1, (s.plan || 0) - (s.yapilan || 0));
+    kicker = sirali.length > 1 ? `Sırada · ${no > 0 ? no : 1} / ${sirali.length}` : 'Sırada';
+    if (s.tur === 'deneme') {
+      title = s.baslik;
+    } else if (s.tur === 'oku' || s.tur === 'tazele' || s.tur === 'pratik') {
+      title = s.dk ? `${s.baslik} · ~${s.dk} dk` : s.baslik;
+    } else if (s.sinirsiz && s.onerilen) {
+      title = `${s.baslik} · ${kalan} soru`;
+    } else if (s.sinirsiz) {
+      title = s.baslik;
+    } else {
+      title = `${s.baslik} · ${kalan} ${s.birim || 'soru'}`;
+    }
     why = s.neden;
+    const primaryOutline = r.bugun.toplam === 0 && sparkCta ? ' btn-2' : '';
+    const skipToRead = s.tur === 'on-yoklama' && s.topicId
+      ? `<button class="btn btn-2" data-act="go-flow-topic" data-topic="${esc(s.topicId)}">Doğrudan oku</button>`
+      : (s.topicId && s.tur !== 'oku' && s.tur !== 'tazele'
+          ? `<button class="btn btn-2" data-act="go-flow-topic" data-topic="${esc(s.topicId)}">Konuyu aç</button>`
+          : '');
     cta = sparkCta
-      + (s.topicId ? `<button class="btn btn-2" data-act="go-flow-topic" data-topic="${esc(s.topicId)}">Önce konuyu oku</button>` : '')
-      + `<button class="btn${r.bugun.toplam === 0 ? ' btn-2' : ''}" data-act="rota-go" data-step="${esc(s.id)}">${esc(s.tur === 'deneme' ? 'Denemeyi başlat' : s.cta)}</button>`;
+      + skipToRead
+      + `<button class="btn${primaryOutline}" data-act="rota-go" data-step="${esc(s.id)}">${esc(s.tur === 'deneme' ? 'Denemeyi başlat' : s.cta)}</button>`;
   }
 
   const satirlar = r.adimlar.map(a => {
-    const st = a.bilgi ? 'info' : a.bitti ? 'done' : a === s ? 'now' : 'todo';
-    const sayi = a.bilgi ? ''
-      : a.tur === 'deneme' ? (a.bitti ? 'bitti' : '120 soru')
-        : a.sinirsiz ? `${a.yapilan}`
-          : `${a.yapilan} / ${a.plan}`;
+    if (a.tur === 'mola') {
+      return `<div class="rota-mola" title="${esc(a.neden || '')}">
+          <span class="rota-mola-line" aria-hidden="true"></span>
+          <span class="rota-mola-txt">${esc(a.baslik)}</span>
+          <span class="rota-mola-line" aria-hidden="true"></span>
+        </div>`;
+    }
+    const softDone = !!(a.sinirsiz && a.onerilen && a.yapilan >= a.onerilen);
+    const st = a.bilgi ? 'info' : a.bitti ? 'done' : softDone ? 'done-soft' : a === s ? 'now' : 'todo';
+    let sayi = '';
+    if (a.bilgi) {
+      sayi = '';
+    } else if (a.tur === 'deneme') {
+      sayi = a.bitti ? 'bitti' : '120 soru';
+    } else if (a.tur === 'oku') {
+      sayi = a.bitti ? 'okundu' : '1 konu';
+    } else if (a.tur === 'tazele') {
+      sayi = a.bitti ? 'tazelendi' : '1 konu';
+    } else if (a.tur === 'pratik') {
+      sayi = a.bitti ? 'tamam' : '1 vaka';
+    } else if (a.sinirsiz && a.onerilen) {
+      sayi = softDone ? `${a.yapilan} soru ✓` : `${a.yapilan} / ${a.onerilen} soru`;
+    } else if (a.sinirsiz) {
+      sayi = `${a.yapilan}`;
+    } else {
+      sayi = `${a.yapilan} / ${a.plan}${a.birim && a.birim !== 'soru' ? ' ' + a.birim : ''}`;
+    }
+    const btnLabel = a.tur === 'oku' ? 'Oku'
+      : a.tur === 'tazele' ? 'Hatırla'
+        : a.tur === 'on-yoklama' || a.tur === 'konu-test' ? 'Çöz'
+          : a.tur === 'hap' || a.tur === 'pratik' ? 'Aç'
+            : a.sinirsiz ? (softDone ? 'Devam et' : 'Başla')
+              : 'Başla';
     const btn = a.bilgi || a.bitti || a === s ? ''
-      : `<button class="btn btn-2 btn-s" data-act="rota-go" data-step="${esc(a.id)}">${a.sinirsiz ? 'Aç' : 'Başla'}</button>`;
-    const ipucu = a.bilgi ? a.neden : (a.alt || '');
+      : `<button class="btn btn-2 btn-s" data-act="rota-go" data-step="${esc(a.id)}">${btnLabel}</button>`;
+    const meta = !a.bilgi && a.alt && r.D > 4 ? `<div class="rota-meta">${esc(a.alt)}</div>` : '';
+    const ipucu = a.bilgi ? a.neden : (a.neden || a.alt || '');
     return `<div class="rota-row ${st}"${ipucu ? ` title="${esc(ipucu)}"` : ''}>
         <span class="rota-dot" aria-hidden="true"></span>
-        <div class="rota-main"><div class="rota-name">${esc(a.baslik)}</div></div>
+        <div class="rota-main"><div class="rota-name">${esc(a.baslik)}</div>${meta}</div>
         <div class="rota-count">${esc(sayi)}</div>
         <div class="rota-act">${btn}</div>
       </div>`;
   }).join('');
 
+  const receteOzet = r.recete ? (() => {
+    const p = [];
+    if (r.recete.konu) p.push(`${r.recete.konu} konu`);
+    if (r.recete.soru) p.push(`${r.recete.soru} soru`);
+    if (r.recete.kart) p.push(`${r.recete.kart} kart`);
+    if (r.recete.dk) p.push(`~${r.recete.dk} dk`);
+    if (r.recete.denemeVar) p.push('+ deneme');
+    return p.join(' · ');
+  })() : '';
+
+  const tempoSegHTML = r.recete ? `
+    <div class="tempo-seg" role="group" aria-label="Günlük tempo modu">
+      ${[
+        ['hafif',   'Hafif',   '~30 dk · düşük enerji / yoğun gün'],
+        ['dengeli', 'Dengeli', '~60 dk · 85-90 hedefi ana reçete'],
+        ['yogun',   'Yoğun',   '~95 dk · yüksek odak / hafta sonu']
+      ].map(([id, ad, ip]) => `<button type="button" class="tempo-btn${r.recete.mod === id ? ' on' : ''}" data-act="set-tempo-mod" data-mod="${id}" aria-pressed="${r.recete.mod === id}" title="${esc(ip)}">${ad}</button>`).join('')}
+    </div>` : '';
+
+  const nedenHTML = (r.recete && r.recete.nedenler && r.recete.nedenler.length) ? `
+    <details class="recete-neden">
+      <summary>Neden bugün bu sıra? · Koçun hesabı</summary>
+      <ul>${r.recete.nedenler.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
+    </details>` : '';
+
   const yuzde = r.toplamPlan ? Math.min(100, Math.round((r.toplamYapilan / r.toplamPlan) * 100)) : 0;
-  // Bugün bitmemiş tam deneme varsa koç "hedef 20" derken kahraman 120 soruluk
-  // deneme öneriyor olabilir; çelişkiyi saklamak yerine tek satırla açıklıyoruz.
   const denemeVar = (r.adimlar || []).some(a => a.tur === 'deneme' && !a.bitti);
 
   return `
@@ -265,11 +334,17 @@ function rotaHTML(r, k, rt) {
 
       <div class="rota">
         <div class="rota-head">
-          <span>Bugün</span>
-          ${r.toplamPlan ? `<span>liste ${r.toplamYapilan} / ${r.toplamPlan}</span>` : ''}
+          <div class="rota-head-left">
+            <span>${r.recete ? 'Bugünün reçetesi' : 'Bugün'}</span>
+            ${tempoSegHTML}
+          </div>
+          ${receteOzet
+            ? `<span class="rota-recete-ozet">${esc(receteOzet)}</span>`
+            : (r.toplamPlan ? `<span>liste ${r.toplamYapilan} / ${r.toplamPlan}</span>` : '')}
         </div>
-        ${r.toplamPlan ? `<div class="track" style="margin:0.2rem 0 0.6rem"><i style="width:${yuzde}%"></i></div>` : '<div style="height:0.4rem"></div>'}
+        ${r.toplamPlan ? `<div class="track" style="margin:0.35rem 0 0.6rem"><i style="width:${yuzde}%"></i></div>` : '<div style="height:0.45rem"></div>'}
         ${satirlar}
+        ${nedenHTML}
       </div>
     </div>`;
 }
