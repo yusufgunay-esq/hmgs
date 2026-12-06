@@ -779,7 +779,7 @@ export function stepHint() {
   }
   if (S.hintHidden) {
     S.hintHidden = false;
-  } else if (S.hintLevel < 3) {
+  } else if (S.hintLevel < Math.max(1, S.hintPack.max)) {
     S.hintLevel += 1;
   }
   S.geminiAskedPreAnswer = true;
