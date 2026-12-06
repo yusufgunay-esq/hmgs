@@ -1029,7 +1029,7 @@ export function stepHint() {
   if (!A.hintPack) A.hintPack = buildHints(q);
   if (A.hintHidden) {
     A.hintHidden = false;
-  } else if (A.hintLevel < 3) {
+  } else if (A.hintLevel < Math.max(1, A.hintPack.max)) {
     A.hintLevel += 1;
   }
   // Yardımla çözülen soru SRS'te bahse girmez, ~10 soru sonra yardımsız geri gelir
