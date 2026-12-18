@@ -620,17 +620,16 @@ export function toast(msg) {
   if (!el) {
     el = document.createElement('div');
     el.id = 'toast';
-    // Not: arkaplan/yazı rengi --ink / --bg çiftiyle kurulur (sabit #fff DEĞİL) —
-    // karanlık temada --ink neredeyse beyaz olduğu için sabit beyaz yazı beyaz
-    // zemine biniyor ve toast görünmez oluyordu (18 Eylül 2026, kullanıcı raporu).
-    el.style.cssText = 'position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);' +
-      'background:var(--ink);color:var(--bg);padding:0.65rem 1.15rem;border-radius:10px;' +
-      'font-size:0.87rem;font-weight:500;z-index:200;box-shadow:0 8px 24px rgba(0,0,0,.18);' +
-      'opacity:0;transition:opacity .2s ease;pointer-events:none;max-width:90vw;text-align:center';
+    el.className = 'studio-toast';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
     document.body.appendChild(el);
   }
   el.textContent = msg;
-  el.style.opacity = '1';
+  el.classList.remove('is-visible');
+  // Yeniden tetiklenince yumuşak giriş animasyonunu tazele
+  void el.offsetWidth;
+  el.classList.add('is-visible');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2600);
+  toastTimer = setTimeout(() => { el.classList.remove('is-visible'); }, 2600);
 }
