@@ -841,7 +841,7 @@ export function toggleLogic() {
   markLastAnswerLogic(newFlag);
   lastLog.logicGuess = newFlag;
 
-  const sched = newFlag ? reScheduleAsLogic(q.id, true) : scheduleAfterAnswer(q.id, true, false);
+  const sched = newFlag ? reScheduleAsLogic(q.id, true) : scheduleAfterAnswer(q.id, true, false, { redo: true });
   save();
 
   const badge = $('#badge-logic');

@@ -263,6 +263,9 @@ function kolaylik(cur) {
  *       kalan gün, `hazir` sınava kadar sorulmayacak.
  * @param {{conf?:string, now?:Date|string}} [opts]
  */
+/** Son cevaptan önceki FSRS durumu (yalnız bellek): mantıkla işaretini geri alabilmek için. */
+const ONCEKI = new Map();
+
 export function scheduleAfterAnswer(qId, ok, logicGuess = false, opts = {}) {
   const S = state();
   const now = opts.now ? new Date(opts.now) : new Date();
@@ -270,6 +273,20 @@ export function scheduleAfterAnswer(qId, ok, logicGuess = false, opts = {}) {
   const hmgs = isHmgs(qId);
   const solid = ok && !logicGuess;
   if (hmgs) toV4(cur, qId);
+  // Aynı cevabın sonradan "mantıkla" işaretlenmesi (opts.redo) İKİNCİ bir
+  // yoklama değildir: cevaptan önceki durumdan yeniden hesaplanır. Önceki durum
+  // yalnız bellekte tutulur (Drive kaydını şişirmesin); sayfa yenilendiyse eski
+  // davranışa düşer.
+  if (hmgs && SRS_MODEL === 'fsrs') {
+    const pre = ONCEKI.get(qId);
+    if (opts.redo && pre) {
+      for (const k of ['stab', 'fsD', 'lastAt', 'rvN', 'rvP', 'rvOk']) {
+        if (pre[k] == null) delete cur[k]; else cur[k] = pre[k];
+      }
+    } else if (!opts.redo) {
+      ONCEKI.set(qId, { stab: cur.stab, fsD: cur.fsD, lastAt: cur.lastAt, rvN: cur.rvN, rvP: cur.rvP, rvOk: cur.rvOk });
+    }
+  }
   const conf = opts.conf || sonConf(qId);
   const relearning = isRelearning(cur);
   // Aralıklı yoklama: soru öğrenme adımında değil ve bir kararlılığı var
@@ -291,9 +308,16 @@ export function scheduleAfterAnswer(qId, ok, logicGuess = false, opts = {}) {
   // below then only decide learning step vs. dated review.
   const fs = SRS_MODEL === 'fsrs' && hmgs;
   if (fs) {
-    const g = !ok ? 1 : logicGuess ? 2 : conf === 'sure' ? 4 : 3;
-    const st = cur.stab != null
-      ? { s: cur.stab, d: cur.fsD ?? fsrsInitD((cur.lapses || 0) > 0 ? 1 : 3) }
+    // NOT (18 Ara 2026): 'Eminim' artık Easy (4) sayılmaz, Good (3) sayılır.
+    // Ölçüm: ilk görüşte 'Eminim' cevapların yalnız %60'ı doğru (228/383).
+    // Easy, D'yi 1'e çekip kararlılığı her yoklamada ~8 katına çıkarıyordu:
+    // 3 'Eminim'de "sınava hazır". Kalibrasyon oturana kadar güvenlik payı kalsın.
+    const g = !ok ? 1 : logicGuess ? 2 : 3;
+    // fsD yoksa stab FSRS durumu değil, v4'ten kalma tahmindir (3/7/14 gün):
+    // ilk görüş sayılır. Yoksa 80 gün gecikmiş tek doğru cevap 14 günlük kaydı
+    // 130 güne ("sınava hazır") fırlatıyordu (gerçek veride 329 kayıt).
+    const st = cur.stab != null && cur.fsD != null
+      ? { s: cur.stab, d: cur.fsD }
       : null;
     const nx = fsrsNext(st, gecen, g);
     cur.stab = Math.round(nx.s * 1000) / 1000;
@@ -371,7 +395,16 @@ export function applySrsPolicy() {
   let n = 0;
   for (const [qId, r] of Object.entries(S.srs)) {
     if (!r) continue;
-    if (isHmgs(qId)) { if (toV4(r, qId)) n++; continue; }
+    if (isHmgs(qId)) {
+      if (toV4(r, qId)) n++;
+      else if (r.stab != null && (r.box || 0) < BITTI && r.dueN == null && !r.dueD && !r.dueAt && !r.hazir) {
+        // Yetim kayıt (eski reconcilePastData): tarihi silinmiş, hiç sorulmazdı → vadeye al.
+        r.box = 1;
+        r.dueD = addDays(r.lastAt ? new Date(r.lastAt) : new Date(), Math.max(1, Math.round(r.stab))).toISOString();
+        n++;
+      }
+      continue;
+    }
     if (r.dueAt && r.dueN == null && (r.box || 0) < BITTI) { r.dueN = n0; r.dueAt = null; n++; }
   }
   return n;
@@ -379,7 +412,7 @@ export function applySrsPolicy() {
 
 /** Mantıkla bahisiyle tekrar havuzuna alınır. */
 export function reScheduleAsLogic(qId, flag = true) {
-  return scheduleAfterAnswer(qId, true, flag);
+  return scheduleAfterAnswer(qId, true, flag, { redo: true });
 }
 
 
@@ -398,6 +431,33 @@ export function reScheduleAsLogic(qId, flag = true) {
  * tek bir soruyu ezberlemek yerine 100+ kural kalıbı görmek demektir.
  */
 export const SRS_LEECH = 3;
+
+/**
+ * Vadesi gelenlerden en çok `cap` soru seçer. Sıcak öğrenme adımı (son cevap
+ * < 1 gün: aynı akışta dönmesi gereken hata) önce; sonra BAYAT öğrenme adımı ile
+ * aralıklı yoklama DÖNÜŞÜMLÜ; ileri havuz en sonda.
+ * Neden (18 Ara 2026, gerçek veri): dueQuestions "öğrenme adımı önce" sıralar.
+ * 70 günlük aradan sonra Eylül'den kalan 216 bayat öğrenme adımı tekrar payını
+ * dolduruyor, 344 yoklama 30+ gün hiç gelmiyordu (sim: 127 günde 702 yoklama /
+ * 2641 öğrenme adımı; düzeltmeyle 1188 / 2155).
+ */
+function dueMix(list, cap) {
+  if (cap <= 0) return [];
+  const adv = [], hot = [], stale = [], rev = [];
+  const now = Date.now();
+  for (const d of list) {
+    if (tierOf(d.q) === TIER_ADV) adv.push(d);
+    else if (d.kind === 'review') rev.push(d);
+    else if (d.srs.lastAt && (now - new Date(d.srs.lastAt).getTime()) / DAY_MS < 1) hot.push(d);
+    else stale.push(d);
+  }
+  const out = hot.slice(0, cap);
+  for (let i = 0, j = 0, k = 0; out.length < cap && (i < stale.length || j < rev.length); k++) {
+    if (j < rev.length && (k % 2 === 0 || i >= stale.length)) out.push(rev[j++]);
+    else out.push(stale[i++]);
+  }
+  return out.concat(adv).slice(0, cap);
+}
 
 /**
  * Bugün vadesi gelmiş (veya geçmiş) sorular — TAMAMI, leech filtresi YOK.
@@ -1463,7 +1523,7 @@ export function buildKarmaSet(count = 20, scope = 'core', opts = {}) {
   // tam da gereken şeydir.
   const dueAll = dueQuestions().filter(d => d.kind === 'review' || (d.srs.lapses || 0) < SRS_LEECH);
   const dueCap = Math.floor(count * dueShare(dueAll, dueAll.length > 0 && !gorulmemisCikmisVar()));
-  const due = dueAll.slice(0, dueCap);
+  const due = dueMix(dueAll, dueCap);
   due.forEach(d => { used.add(d.q.id); });
   const dueGroups = due.map(d => ({ subjectId: d.q.subjectId, items: [d.q], block: false }));
 
@@ -1722,7 +1782,7 @@ export function flowFeedDers(count = FLOW_BATCH, subjectIds = [], scope = 'core'
 
   const dueAll = dueQuestions().filter(d => secili.has(d.q.subjectId) && !used.has(d.q.id)
     && (d.kind === 'review' || (d.srs.lapses || 0) < SRS_LEECH));
-  const due = dueAll.slice(0, Math.floor(count * dueShare(dueAll, false)));
+  const due = dueMix(dueAll, Math.floor(count * dueShare(dueAll, false)));
   due.forEach(d => used.add(d.q.id));
 
   const sayac = {

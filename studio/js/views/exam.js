@@ -695,7 +695,8 @@ export function finish(auto = false) {
     row.conf = conf;
     // Kuşkuyla bulunan ya da doğru şıkkın elendiği soru "öğrenildi" sayılmaz; soru tekrar sırasında kalır.
     const solidPass = ok && !doubt && !isCorrectEliminated;
-    scheduleAfterAnswer(q.id, solidPass);
+    // Kuşkulu doğru "mantıkla" gibi işlenir: tekrarda kalır ama unutuş (lapse) sayılmaz.
+    scheduleAfterAnswer(q.id, ok, ok && !solidPass);
     const k = q.subjectId;
     bySubject[k] = bySubject[k] || { total: 0, correct: 0, blank: 0 };
     bySubject[k].total++;
