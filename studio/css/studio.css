@@ -182,7 +182,7 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .nav button {
   padding: 0.42rem 0.8rem; border-radius: var(--r-s);
   font-size: 0.85rem; font-weight: 500; color: var(--ink-2);
-  transition: all 0.12s ease;
+  transition: color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
 }
 .nav button:hover { background: var(--bg-hover); color: var(--ink); }
 .nav button[aria-current="true"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
@@ -212,7 +212,7 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   border: 1px solid var(--line);
   background: var(--bg-raise);
   color: var(--ink-2);
-  transition: all 0.15s ease;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
   user-select: none;
 }
 .icon-btn:hover {
@@ -351,7 +351,7 @@ p.page-sub { color: var(--ink-2); font-size: 0.9rem; margin-bottom: 1.75rem; }
   font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   line-height: 1;
 }
 .badge-logic:hover {
@@ -402,7 +402,7 @@ p.page-sub { color: var(--ink-2); font-size: 0.9rem; margin-bottom: 1.75rem; }
 .metric-n { font-size: 0.79rem; color: var(--ink-2); margin-top: 0.25rem; }
 
 .track { height: 6px; background: var(--bg-sunk); border-radius: 999px; overflow: hidden; margin-top: 0.7rem; }
-.track > i { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.4s ease; }
+.track > i { display: block; height: 100%; background: var(--accent); border-radius: 999px; transform-origin: left center; transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease; }
 .track.ok > i { background: var(--ok); }
 .track.no > i { background: var(--no); }
 
@@ -441,7 +441,7 @@ p.page-sub { color: var(--ink-2); font-size: 0.9rem; margin-bottom: 1.75rem; }
 .q-timer.slow { color: var(--ink); font-weight: 700; }
 
 .q-progress { height: 3px; background: var(--bg-sunk); border-radius: 999px; overflow: hidden; margin-bottom: 1.5rem; }
-.q-progress > i { display: block; height: 100%; background: var(--accent); transition: width 0.3s ease; }
+.q-progress > i { display: block; height: 100%; background: var(--accent); transform-origin: left center; transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
 
 .q-premise { margin-bottom: 0.9rem; }
 .premise-lead, .premise-item {
@@ -467,7 +467,7 @@ p.page-sub { color: var(--ink-2); font-size: 0.9rem; margin-bottom: 1.75rem; }
   display: flex; align-items: center; justify-content: center; line-height: 1;
   border: 1px solid var(--line); border-radius: 50%;
   background: var(--bg-raise); color: var(--ink-3); font-size: 0.65rem; cursor: pointer;
-  transition: all 0.12s ease;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
 }
 .opt-x:hover { border-color: var(--no); color: var(--no); background: var(--no-soft); }
 .opt-x.on { border-color: var(--no); color: var(--no); background: var(--no-soft); font-weight: 700; }
@@ -610,7 +610,8 @@ body.in-session #view-akim.on {
   height: 100%;
   background: var(--accent);
   border-radius: 999px;
-  transition: width 0.25s ease;
+  transform-origin: left center;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .q-progress-count {
   font-size: 0.76rem;
@@ -634,7 +635,6 @@ body.in-session #view-akim.on {
   max-width: var(--q-width, 58rem);
   margin: 0 auto;
   width: 100%;
-  transition: max-width 0.25s cubic-bezier(0.16, 1, 0.3, 1), padding 0.2s ease;
 }
 
 /* Soru Henüz Cevaplanmamışken: Sağ Sütun Gizli */
@@ -768,7 +768,8 @@ body.in-session #view-akim.on {
   height: 100%;
   background: var(--accent);
   border-radius: 999px;
-  transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1), background 0.4s ease;
+  transform-origin: left center;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.35s ease;
 }
 .flow-meter-label {
   flex: 0 0 auto;
@@ -1109,7 +1110,7 @@ body.in-session #view-akim.on {
   place-items: center;
   background: var(--ok-soft);
   color: var(--ok);
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
 }
 .feedback.no .fb-icon {
   background: var(--no-soft);
@@ -1342,7 +1343,7 @@ body.in-session #view-akim.on {
   justify-content: center;
   gap: 0.4rem;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
   cursor: pointer;
 }
 .fb-secondary-actions .btn:hover {
@@ -1634,7 +1635,7 @@ body.in-session #view-akim.on {
 
 .fl-progress { display: flex; align-items: center; gap: 0.6rem; font-size: 0.72rem; color: var(--ink-3); font-variant-numeric: tabular-nums; padding: 0 0.15rem; }
 .fl-progress-bar { flex: 1; height: 3px; border-radius: 3px; background: var(--bg-sunk); overflow: hidden; }
-.fl-progress-bar i { display: block; height: 100%; background: var(--accent); opacity: .7; border-radius: 3px; transition: width .4s ease; }
+.fl-progress-bar i { display: block; height: 100%; background: var(--accent); opacity: .7; border-radius: 3px; transform-origin: left center; transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
 
 .fl-search {
   width: 100%; padding: 0.5rem 0.75rem; font: inherit; font-size: 0.84rem; color: var(--ink);
@@ -1908,7 +1909,7 @@ table.tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
   font-family: var(--sans); font-size: 0.82rem; font-weight: 500;
   letter-spacing: -0.01em; padding: 0.42rem 0.95rem; border-radius: 9999px;
   cursor: pointer; display: inline-flex; align-items: center;
-  transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .pratik-pill:hover {
   background: var(--bg-hover); color: var(--ink);
@@ -2100,7 +2101,7 @@ table.tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
   background: var(--bg-hover);
   border: 1px solid var(--line);
   border-radius: var(--r-m);
-  transition: all 0.15s ease;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 .rb-opt-block:hover {
   border-color: var(--line-strong);
@@ -2199,7 +2200,7 @@ table.tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
   font-weight: 500;
   color: var(--ink);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
   box-shadow: var(--shadow);
   display: flex;
   justify-content: space-between;
@@ -2269,7 +2270,7 @@ table.tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
   font-weight: 500;
   color: var(--ink-2);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
 }
 
 .opt-btn:hover {
@@ -2449,7 +2450,8 @@ table.tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
   width: 0;
   background: var(--accent);
   opacity: 0.55;
-  transition: width 0.4s linear, background-color 0.3s, opacity 0.3s;
+  transform-origin: left center;
+  transition: background-color 0.3s ease, opacity 0.3s ease;
 }
 /* Boşta yakalandı: şerit ilerlemiyor, rengi soluyor. */
 .blok-serit.bosta > i { opacity: 0.2; }
@@ -2640,7 +2642,8 @@ body.molada { overflow: hidden; }
 .akim-timeline-fill {
   height: 100%; width: 0%;
   background: var(--ink-3); opacity: 0.35;
-  transition: width 0.5s linear;
+  transform-origin: left center;
+  transition: opacity 0.3s ease;
 }
 
 /* seçilmiş (bahsi konmamış) şık */
@@ -2706,7 +2709,7 @@ body.molada { overflow: hidden; }
 }
 .akim-map-mini-track i {
   display: block; height: 100%; border-radius: 999px;
-  background: var(--ok); transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  background: var(--ok); transform-origin: left center; transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .akim-map-mini.lit-now .akim-map-mini-track i { animation: akim-bump 0.5s ease; }
 .akim-map-mini-n { font-variant-numeric: tabular-nums; color: var(--ink-3); white-space: nowrap; }
@@ -2884,7 +2887,7 @@ body.molada { overflow: hidden; }
 .rv-score-sub { flex: 1 1 auto; font-size: 0.86rem; color: var(--ink-2); min-width: 0; }
 .rv-score-verdict { color: var(--ink-3); margin-top: 0.1rem; }
 .rv-bar { height: 4px; border-radius: 99px; background: var(--bg-sunk); margin: 0.55rem 0 0.5rem; overflow: hidden; }
-.rv-bar i { display: block; height: 100%; border-radius: inherit; background: var(--ink-3); transition: width 0.6s var(--rv-ease, ease); }
+.rv-bar i { display: block; height: 100%; border-radius: inherit; background: var(--ink-3); transform-origin: left center; transition: transform 0.45s var(--rv-ease, cubic-bezier(0.22, 1, 0.36, 1)); }
 .rv-bar.ok i { background: var(--ok); }
 
 .rv-stats { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.2rem; flex-wrap: wrap; padding-top: 1.2rem; border-top: 1px solid var(--line); }
@@ -3873,7 +3876,6 @@ button.akim-round:hover {
   white-space: nowrap;
 }
 .ipucu-val { min-width: 0; color: var(--ink); }
-.ipucu-note { display: block; margin-top: 0.15rem; color: var(--ink-2, var(--ink)); font-size: 0.9em; opacity: 0.85; }
 .ipucu-foot { margin-top: 0.6rem; display: flex; align-items: center; gap: 0.5rem; }
 .ipucu-more-btn { display: inline-flex; align-items: center; gap: 0.4rem; }
 
@@ -4617,66 +4619,520 @@ button.akim-round:hover {
 .recete-neden summary::-webkit-details-marker { display: none; }
 .recete-neden ul { margin: 0.5rem 0 0 1.1rem; display: flex; flex-direction: column; gap: 0.35rem; line-height: 1.5; color: var(--ink-2); }
 
-/* ===== SAKİN SORU EKRANI (6 Aralık 2026) =====
-   Kullanıcı (ADHD): "bu sayfalar boğuyor, ferah olsun, focus". Soru ekranında
-   görünür eylem 2 (İpucu, Bilmiyorum); gerisi ⋯ menüsünde, kısayollar title'da.
-   Üst şeritteki araç düğmeleri ve rozet sönük, üzerine gelince açılır. */
-.q-main-foot { justify-content: center; gap: .75rem; margin-top: 1.25rem; position: relative; }
-.q-more { position: relative; }
-.q-more > summary { list-style: none; cursor: pointer; color: var(--text-3, #8a8f98);
-  padding: .3rem .7rem; border-radius: 999px; font-size: 1.1rem; line-height: 1; }
-.q-more > summary::-webkit-details-marker { display: none; }
-.q-more > summary:hover, .q-more[open] > summary { background: var(--surface-2, rgba(255,255,255,.06)); }
-.q-more-menu { position: absolute; bottom: calc(100% + .4rem); right: 0; display: flex;
-  flex-direction: column; gap: .4rem; padding: .5rem; min-width: 11rem; z-index: 20;
-  background: var(--surface, #1b1c21); border: 1px solid var(--line, rgba(255,255,255,.1));
-  border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.35); }
-.q-strip-right > .icon-btn, .q-strip-right > .chip, .q-strip-right > span { opacity: .35; transition: opacity .15s; }
-.q-strip-right:hover > *, .q-strip-right:focus-within > * { opacity: 1; }
-.q-card .opts { gap: .9rem; }
-.q-card .q-ask { margin-bottom: 1.5rem; }
+/* ==========================================================================
+   İPUCU v2 — İKİ FAZLI İSKELE + SATIR İÇİ TERS KÖK VURGUSU
+   ========================================================================== */
+.adhd-neg-word {
+  background: var(--warn-soft);
+  color: inherit;
+  padding: 0 4px 1px;
+  border-radius: 4px;
+  border-bottom: 2px solid var(--warn);
+  font-weight: 600;
+}
 
-/* ===== SAKİN KONU EKRANI (6 Aralık 2026) =====
-   Okurken yalnız metin: başlık, kanca, bölümler. Bölüm çipleri, "Sınavda" şeridi,
-   meta satırı ve başarı rozeti katlandı; üzerine gelince/odaklanınca geri gelir.
-   Satır uzunluğu ~62 karakterle sınırlı, bölümler arası boşluk geniş. */
-.read .sd-toc, .read .fl-exam, .read .sd-meta .chip { opacity: .0; max-height: 0; overflow: hidden;
-  margin: 0; padding-top: 0; padding-bottom: 0; border-width: 0; transition: opacity .2s, max-height .25s; }
-.read .sd-meta:hover ~ .sd-toc, .read .sd-toc:hover, .read .sd-toc:focus-within,
-.read .sd-meta:hover ~ .fl-exam, .read .sd-meta:hover .chip { opacity: 1; max-height: 40rem; }
-.read .sd-meta { opacity: .55; margin-bottom: .5rem; }
-.read .dr-bolum, .read .sd-blok { max-width: 42rem; margin-left: auto; margin-right: auto; margin-top: 3.25rem; }
-.read .dr-kanca { max-width: 42rem; margin-left: auto; margin-right: auto; }
-.read .dr-bolum p { line-height: 1.85; }
+.ipucu-strip {
+  margin: 0 0 1rem;
+  padding: 0.65rem 0.9rem;
+  border-left: 2.5px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 0 var(--r-s) var(--r-s) 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.ipucu-strip.is-retry {
+  border-left-color: var(--warn);
+  background: var(--warn-soft);
+}
+.ipucu-line { font-size: 0.88rem; line-height: 1.5; color: var(--ink); }
+.ipucu-line.is-past { font-size: 0.78rem; color: var(--ink-2); }
+.ipucu-line.is-rule { font-family: var(--serif); font-size: 0.96rem; }
+.ipucu-retry-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+  font-size: 0.8rem; font-weight: 600; color: var(--warn);
+}
+.ipucu-strip-acts { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.15rem; }
+.ipucu-next.is-cooling {
+  position: relative; color: var(--ink-3); opacity: 0.78; pointer-events: none;
+}
+.ipucu-next.is-cooling::after {
+  content: ""; position: absolute; left: 0; bottom: -1px; height: 2px; width: 100%;
+  background: var(--accent); transform-origin: left center;
+  animation: ipucu-cooldown 2.5s linear forwards;
+}
+@keyframes ipucu-cooldown { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.ipucu-giveup { color: var(--ink-2); font-size: 0.8rem; }
 
-/* Sakin Bugün: günün tamamı çekmecesi */
-.rota-tum > summary { list-style: none; cursor: pointer; padding: .8rem 0; font-size: .85rem; color: var(--text-3, #8a8f98); }
-.rota-tum > summary::-webkit-details-marker { display: none; }
-.rota-tum > summary::before { content: '+ '; }
-.rota-tum[open] > summary::before { content: '– '; }
-.rota-hero .recete-neden { display: none; }
-.rota-hero .rota-recete-ozet { opacity: .6; }
+.premise-item.hint-focus { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.adhd-sent.hint-focus { background: var(--accent-soft); border-radius: 4px; padding: 1px 4px; }
+.opt.pick-retry-no {
+  border-color: rgba(184, 50, 43, 0.35); background: var(--no-soft);
+  color: var(--ink-2); text-decoration: line-through; opacity: 0.68;
+}
 
-/* ===== ODAK OKUMA (6 Aralık 2026) =====
-   Konu okurken yalnız metin: konu listesi, Öğren alt çubuğu, mod seçici ve meta
-   gizli; üst menü sönük (üzerine gelince açılır). Sağ üstteki düğme listeyi geri getirir. */
-.flow-layout { position: relative; }
-.odak-tog { position: absolute; top: 0; right: 0; z-index: 5; font: inherit; font-size: .8rem;
-  color: var(--text-3, #8a8f98); background: transparent; border: 1px solid var(--line, rgba(255,255,255,.1));
-  border-radius: 999px; padding: .3rem .8rem; cursor: pointer; }
-.odak-tog:hover { color: var(--text, #fff); }
-.flow-layout.odak { display: block; }
-.flow-layout.odak > .fl-side, .flow-layout.odak > aside, .flow-layout.odak > [class*="side"] { display: none; }
-.flow-layout.odak .read { max-width: 44rem; margin: 0 auto; padding-top: 2.5rem; }
-.flow-layout.odak .sd-meta, .flow-layout.odak .sd-toc,
-.flow-layout.odak .fl-exam { display: none; }
-body:has(.flow-layout.odak) #ogren-bar { display: none; }
-body:has(#view-flow.on .flow-layout.odak) .topbar { opacity: .25; transition: opacity .2s; }
-body:has(#view-flow.on .flow-layout.odak) .topbar:hover { opacity: 1; }
+.q-foot-primary { display: flex; align-items: center; gap: 0.75rem; }
+.q-foot-ghost { font-size: 0.84rem; color: var(--ink-3); }
+.q-more-wrap { position: relative; margin-left: auto; }
+.q-more-btn { padding: 4px 8px; color: var(--ink-3); font-size: 1rem; }
+.q-more-menu {
+  position: absolute; right: 0; bottom: 2.2rem; min-width: 11.5rem;
+  background: var(--bg-raise); border: 1px solid var(--line-strong);
+  border-radius: var(--r-m); box-shadow: var(--shadow); padding: 0.35rem;
+  display: flex; flex-direction: column; gap: 2px; z-index: 20;
+}
+.q-more-menu[hidden] { display: none; }
+.q-more-menu button {
+  text-align: left; padding: 0.5rem 0.65rem; border-radius: var(--r-s);
+  font-size: 0.82rem; color: var(--ink);
+}
+.q-more-menu button:hover { background: var(--bg-hover); }
 
-/* İnce, sakin kaydırma çubuğu (her yerde) */
-* { scrollbar-width: thin; scrollbar-color: rgba(128,132,142,.35) transparent; }
-*::-webkit-scrollbar { width: 8px; height: 8px; }
-*::-webkit-scrollbar-track { background: transparent; }
-*::-webkit-scrollbar-thumb { background: rgba(128,132,142,.35); border-radius: 999px; }
-*::-webkit-scrollbar-thumb:hover { background: rgba(128,132,142,.6); }
+
+/* ==========================================================================
+   ÖN YÜZ İNCE İŞÇİLİK, SEKME ORANLARI VE AKICI HAREKET KATMANI (v4)
+   Sakin, 60 FPS GPU dostu, kesintiye dayanıklı · sıfır gereksiz süs
+   ========================================================================== */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Evrensel klavye odak halkası */
+:is(button, a, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- 1. ÜST ÇUBUK VE ANA SEKME ORANLARI (36px optik eksen) ---------- */
+.topbar {
+  padding: 0.72rem 1.5rem;
+  gap: 1rem;
+}
+.brand {
+  font-size: 0.98rem;
+  letter-spacing: -0.015em;
+}
+.nav {
+  position: relative;
+  align-items: center;
+  gap: 0.2rem;
+}
+.nav button {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0.48rem 0.96rem;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  line-height: 1;
+}
+.nav button:active {
+  transform: scale(0.97);
+}
+.nav.has-pill button[aria-current="true"] {
+  background: transparent;
+}
+.nav > .ui-pill {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  will-change: transform;
+}
+[data-theme="dark"] .nav > .ui-pill {
+  background: rgba(118, 151, 194, 0.16);
+}
+
+.countdown {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0 0.85rem;
+  font-size: 0.79rem;
+  font-variant-numeric: tabular-nums;
+}
+.icon-btn {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 10px;
+}
+
+/* ---------- 2. ÖĞREN ALT ŞERİDİ VE TÜM SEGMENTLİ SEKMELER ---------- */
+.ogren-bar {
+  margin: 0 0 1.4rem;
+}
+.ogren-bar:not([hidden]) {
+  animation: ogrenBarIn 0.2s var(--ease-out) both;
+}
+@keyframes ogrenBarIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.ogren-bar-inner {
+  position: relative;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 13px;
+}
+.ogren-tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0.5rem 1.15rem;
+  border-radius: 9px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  transition: color 0.18s ease, background-color 0.18s ease, transform 0.12s ease;
+}
+.ogren-tab:active {
+  transform: scale(0.98);
+}
+
+/* Kayan aktif sekme imleci (tüm segmentli kontroller için ortak katman) */
+.ogren-bar-inner,
+.nt-seg,
+.fl-mod,
+.sk-filtre,
+.tempo-seg,
+.dr-mod {
+  position: relative;
+}
+.ogren-bar-inner > button,
+.nt-seg > button,
+.fl-mod > button,
+.sk-filtre > button,
+.tempo-seg > button,
+.dr-mod > button {
+  position: relative;
+  z-index: 1;
+}
+
+.ogren-bar-inner > .ui-pill,
+.nt-seg > .ui-pill,
+.fl-mod > .ui-pill,
+.sk-filtre > .ui-pill,
+.dr-mod > .ui-pill {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 9px;
+  background: var(--bg-raise);
+  box-shadow: 0 1px 3px rgba(35, 30, 20, 0.08), 0 0 0 1px var(--line);
+  will-change: transform;
+}
+[data-theme="dark"] .ogren-bar-inner > .ui-pill,
+[data-theme="dark"] .nt-seg > .ui-pill,
+[data-theme="dark"] .fl-mod > .ui-pill,
+[data-theme="dark"] .sk-filtre > .ui-pill,
+[data-theme="dark"] .dr-mod > .ui-pill {
+  background: #272933;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.10);
+}
+
+/* Kayan imleç aktifken düğmenin statik arkaplanını şeffaf yap */
+.ogren-bar-inner.has-pill .ogren-tab.on,
+.ogren-bar-inner.has-pill .ogren-tab[aria-selected="true"],
+.nt-seg.has-pill button[aria-pressed="true"],
+.fl-mod.has-pill button.on,
+.sk-filtre.has-pill button.on,
+.tempo-seg.has-pill .tempo-btn.on,
+.dr-mod.has-pill .dr-mod-btn.on,
+.dr-mod.has-pill .dr-mod-btn[aria-selected="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Koyu temada kayan imleç yokken bile net sekme kontrastı */
+[data-theme="dark"] .ogren-tab.on,
+[data-theme="dark"] .ogren-tab[aria-selected="true"],
+[data-theme="dark"] .fl-mod button.on,
+[data-theme="dark"] .sk-filtre button.on,
+[data-theme="dark"] .tempo-btn.on {
+  background: #272933;
+  color: var(--ink);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.10);
+}
+
+/* Konular segmenti (Konular / Sınavda en çok) oranı */
+.fl-mod,
+.sk-filtre {
+  padding: 3px;
+  border-radius: 11px;
+}
+.fl-mod button,
+.sk-filtre button {
+  min-height: 34px;
+  padding: 0.42rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  transition: color 0.16s ease, transform 0.12s ease;
+}
+.fl-mod button:active,
+.sk-filtre button:active {
+  transform: scale(0.98);
+}
+
+/* Bugün tempo seçici (Hafif / Dengeli / Yoğun) oranı */
+.tempo-seg {
+  padding: 3px;
+  gap: 2px;
+  border-radius: 999px;
+}
+.tempo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0.28rem 0.74rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  transition: color 0.16s ease, transform 0.12s ease;
+}
+.tempo-btn:active {
+  transform: scale(0.96);
+}
+.tempo-seg > .ui-pill {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 999px;
+  background: var(--bg-raise);
+  box-shadow: 0 1px 2px rgba(35, 30, 20, 0.08), 0 0 0 1px var(--line);
+  will-change: transform;
+}
+[data-theme="dark"] .tempo-seg > .ui-pill {
+  background: #272933;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.10);
+}
+
+/* ---------- 3. GÖRÜNÜM GEÇİŞİ VE KART DERİNLİĞİ ---------- */
+.view.on {
+  animation: viewEnter 0.22s var(--ease-out) both;
+}
+@keyframes viewEnter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.btn {
+  transition: transform 0.14s var(--ease-snappy), filter 0.14s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.18s ease;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+.exam-hero-card,
+.pratik-card,
+.metric,
+.subj {
+  transition: transform 0.2s var(--ease-out), border-color 0.18s ease, box-shadow 0.2s ease, background-color 0.18s ease;
+}
+.exam-hero-card:hover,
+.pratik-card:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-2px);
+}
+
+/* Spotlight kartı sol vurgu şeridi: yuvarlak köşeyi bükmeden temiz iç şerit */
+.pratik-spotlight-card {
+  border-left: 1px solid var(--line);
+  overflow: hidden;
+}
+.pratik-spotlight-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3.5px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+
+/* ---------- 4. AÇILIR / KAPANIR PANELLER VE ÇEKMECELER ---------- */
+.today-details {
+  padding: 0;
+  transition: border-color 0.18s ease, box-shadow 0.2s ease;
+}
+.today-details:hover {
+  border-color: var(--line-strong);
+}
+.today-details-sum {
+  padding: 0.85rem 1.1rem;
+  border-radius: var(--r-m);
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+.today-details-sum:hover {
+  background: var(--bg-hover);
+  color: var(--ink);
+}
+.today-details-sum::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 1.7px solid var(--ink-3);
+  border-bottom: 1.7px solid var(--ink-3);
+  transform: rotate(45deg) translateY(-1px);
+  transition: transform 0.24s var(--ease-out), border-color 0.16s ease;
+  flex: none;
+}
+.today-details[open]:not(.is-closing) .today-details-sum::after {
+  transform: rotate(225deg) translateY(-1px);
+  border-color: var(--accent);
+}
+.today-details-body {
+  margin-top: 0;
+  padding: 0.15rem 1.1rem 1.1rem;
+}
+
+/* "Neden bugün bu sıra? · Koçun hesabı" tıklanabilir ok göstergesi */
+.recete-neden summary {
+  padding: 0.38rem 0.6rem;
+  margin-left: -0.6rem;
+  border-radius: var(--r-s);
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+.recete-neden summary:hover {
+  background: var(--bg-hover);
+  color: var(--ink);
+}
+.recete-neden summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-left: 0.2rem;
+  border-right: 1.6px solid var(--ink-3);
+  border-bottom: 1.6px solid var(--ink-3);
+  transform: rotate(45deg) translateY(-1px);
+  transition: transform 0.22s var(--ease-out), border-color 0.16s ease;
+  flex: none;
+}
+.recete-neden[open]:not(.is-closing) summary::after {
+  transform: rotate(225deg) translateY(-1px);
+  border-color: var(--accent);
+}
+
+/* Diğer <details> oklarının kapanışta anında geri dönmesi */
+.akim-map-fold.is-closing > summary::after,
+.ak-diger.is-closing > summary::after,
+.bakim.is-closing > summary::after {
+  transform: rotate(0deg);
+}
+.akim-map-fold > summary,
+.ak-diger > summary,
+.bakim > summary {
+  padding: 0.45rem 0.6rem;
+  margin-left: -0.6rem;
+  border-radius: var(--r-s);
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+.akim-map-fold > summary:hover,
+.ak-diger > summary:hover,
+.bakim > summary:hover {
+  background: var(--bg-hover);
+}
+
+/* Reveal kutuları */
+.reveal-box > button {
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+.reveal-box > button:hover {
+  background: var(--bg-hover);
+}
+.reveal-box > button .hint {
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: var(--bg-raise);
+  border: 1px solid var(--line);
+  font-weight: 600;
+  color: var(--ink-2);
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.reveal-box > button[aria-expanded="true"] .hint {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-color: transparent;
+}
+
+/* Açılır menüler (Konular ders seçici + Soru 'daha fazla' menüsü) */
+@keyframes menuPop {
+  from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.fl-menu {
+  transform-origin: top left;
+  animation: menuPop 0.2s var(--ease-out) both;
+}
+.q-more-menu:not([hidden]) {
+  transform-origin: bottom right;
+  animation: menuPopUp 0.18s var(--ease-out) both;
+}
+@keyframes menuPopUp {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Zihin turu kart açılışı */
+.read .dr-zt-kart.is-open .dr-zt-c {
+  animation: viewEnter 0.2s var(--ease-out) both;
+}
+
+/* Mobil konu çekmecesi açılışı */
+@keyframes flDrawerIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 900px) {
+  .toc-open .fl-toc-wrap {
+    animation: flDrawerIn 0.22s var(--ease-out) both;
+  }
+}
+
+/* ---------- 5. TOAST BİLDİRİMİ (YUMUŞAK GİRİŞ / ÇIKIŞ) ---------- */
+.studio-toast {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translate3d(-50%, 10px, 0) scale(0.97);
+  background: var(--ink);
+  color: var(--bg);
+  padding: 0.68rem 1.2rem;
+  border-radius: 12px;
+  font-size: 0.86rem;
+  font-weight: 500;
+  z-index: 200;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+  opacity: 0;
+  pointer-events: none;
+  max-width: min(26rem, 90vw);
+  text-align: center;
+  transition: opacity 0.22s var(--ease-out), transform 0.26s var(--ease-out);
+}
+.studio-toast.is-visible {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0) scale(1);
+}
+
+/* ---------- 6. AZALTILMIŞ HAREKET DESTEĞİ ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
