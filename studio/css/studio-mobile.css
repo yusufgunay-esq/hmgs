@@ -85,9 +85,9 @@ button, .opt, .opt-x, .premise-item, .flow-toc a, .item-card, .opt-btn {
   }
   .nav button:hover { background: none; color: var(--ink-3); }
   .nav button[aria-current="true"] {
-    background: none;
+    background: var(--accent-soft);
     color: var(--accent-ink);
-    box-shadow: inset 0 2px 0 var(--accent);   /* üstte ince aktiflik çizgisi */
+    box-shadow: none;
   }
   .nav button:active { background: var(--bg-hover); }
 
@@ -401,4 +401,129 @@ button, .opt, .opt-x, .premise-item, .flow-toc a, .item-card, .opt-btn {
   .rota-count:empty { display: none; }
   .rota-act { grid-column: 3; grid-row: 1 / span 2; }
   .rota-head { flex-direction: column; gap: 0.3rem; }
+}
+
+
+/* ==========================================================================
+   11. MOBİL SEKME İNCE AYARI, DOKUNMA HEDEFLERİ VE YERLEŞİM (v4)
+   ========================================================================== */
+@media (max-width: 760px) {
+  /* Üst çubuk ikon düğmeleri: tek satırda taşmadan daha rahat hedef */
+  .topbar {
+    gap: 0.45rem;
+    padding: 0.52rem 0.8rem;
+    padding-top: max(0.52rem, env(safe-area-inset-top));
+  }
+  .countdown {
+    min-height: 34px;
+    padding: 0 0.62rem;
+    font-size: 0.72rem;
+  }
+  .icon-btn {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 9px;
+  }
+
+  /* Alt sekme çubuğu: temiz kayan üst çizgi + yumuşak aktif hap (köşe kırığı yok) */
+  .nav {
+    padding: 0.3rem 0.35rem;
+    padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+    gap: 0.2rem;
+  }
+  .nav button {
+    position: relative;
+    z-index: 1;
+    min-height: 48px;
+    padding: 0.55rem 0.2rem;
+    border-radius: 10px;
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+  .nav > .ui-pill {
+    position: absolute;
+    z-index: 0;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    box-shadow: none;
+  }
+  [data-theme="dark"] .nav > .ui-pill {
+    background: rgba(118, 151, 194, 0.16);
+  }
+  .nav.has-pill button[aria-current="true"] {
+    background: transparent;
+  }
+  [data-theme="dark"] .nav:not(.has-pill) button[aria-current="true"] {
+    background: rgba(118, 151, 194, 0.16);
+  }
+
+  /* Öğren alt sekmeleri ve tüm segmentler: başparmak dostu 40-42px yükseklik */
+  .ogren-bar { margin-bottom: 1.05rem; }
+  .ogren-bar-inner { width: 100%; display: flex; }
+  .ogren-tab {
+    min-height: 42px;
+    padding: 0.55rem 0.45rem;
+    font-size: 0.82rem;
+  }
+
+  .nt-seg button,
+  .fl-mod button,
+  .sk-filtre button {
+    min-height: 40px;
+    padding: 0.48rem 0.55rem;
+    font-size: 0.82rem;
+  }
+
+  /* Bugün tempo seçici (Hafif / Dengeli / Yoğun) telefonda 19px yerine 36px */
+  .tempo-btn {
+    min-height: 36px;
+    padding: 0.4rem 0.78rem;
+    font-size: 0.76rem;
+  }
+
+  /* Filtre hapları ve odak ayar chipleri */
+  .pratik-pill {
+    min-height: 40px;
+    padding: 0.48rem 0.95rem;
+    font-size: 0.84rem;
+  }
+  .adhd-set-chip {
+    min-height: 38px;
+    padding: 0.42rem 0.85rem;
+    font-size: 0.82rem;
+  }
+
+  /* Açılır/kapanır başlıklar (summary ve konu çekmecesi) */
+  .today-details-sum {
+    min-height: 46px;
+    padding: 0.75rem 1rem;
+  }
+  .recete-neden summary,
+  .ak-diger > summary,
+  .akim-map-fold > summary,
+  .bakim > summary {
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .fl-toc-toggle {
+    min-height: 44px;
+    padding: 0.7rem 1rem;
+  }
+
+  /* İlerleme 3'lü metrik ızgarasında tek kalan son kart tam genişlik alır */
+  .grid-3 > .metric:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* Toast alt sekme çubuğunun üstünde temiz konumlanır */
+  .studio-toast {
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 360px) {
+  .topbar { gap: 0.3rem; padding-left: 0.65rem; padding-right: 0.65rem; }
+  .icon-btn { width: 2.05rem; height: 2.05rem; }
+  .nav button { font-size: 0.66rem; }
 }
