@@ -367,7 +367,14 @@ function buildFocus(q) {
     if (label) label = `${label} › ${tags[0]}`;
     else { label = tags.join(' · '); tag = 'Kavram'; }
   }
+  // Kavram etiketi eklenince birleşik metin doğru şıkkı içerebilir: parçalar
+  // tek tek süzülür, cevabı taşıyan parça düşer.
+  if (label && leaksAnswer(label, q)) {
+    label = label.split(/ [›·] /).filter(part => !leaksAnswer(part, q)).join(' · ');
+    if (label && leaksAnswer(label, q)) label = '';
+  }
   if (!label) {
+    tag = 'Konu';
     const subj = subjectName(q.subjectId);
     if (subj && !leaksAnswer(subj, q)) { label = subj; tag = 'Ders'; }
   }
