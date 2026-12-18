@@ -389,12 +389,15 @@ export function reconcilePastData(questionMap) {
       if (!questionMap.has(qId)) continue;
       const q = questionMap.get(qId);
       const ansList = (S.answers || []).filter(a => a.qId === qId);
-      if (ansList.length > 0 && ansList.every(a => a.ok)) {
+      // Yalnız SAĞLAM doğrular (mantıkla/ipucuyla değil) geçmişi temizler.
+      if (ansList.length > 0 && ansList.every(a => a.ok && !a.logicGuess)) {
         if (cur.lapses > 0 || cur.box === 0) {
           cur.box = 4;
           cur.lapses = 0;
           cur.dueN = null;
           cur.dueAt = null;
+          // FSRS kaydı tarihsiz kalırsa hiç vadeye girmez: yarına koy.
+          if (cur.stab != null) { cur.box = 1; cur.dueD = new Date(Date.now() + 86400000).toISOString(); }
           delete cur.dropped;
           changed = true;
         }

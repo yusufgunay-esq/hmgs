@@ -254,7 +254,7 @@ export function render() {
           </div>
 
           <div class="q-main-foot" id="q-actions"${A.answered ? ' hidden' : ''}>
-            <button class="btn btn-2 btn-s" data-act="akim-hint" title="3 kademeli ipucu (H)">İpucu</button>
+            <button class="btn btn-2 btn-s" data-act="akim-hint" title="Kademeli ipucu: önce konu, sonra boşluklu kural (H)">İpucu</button>
             <button class="btn btn-2 btn-s" data-act="akim-dontknow">Bilmiyorum</button>
             <details class="q-more">
               <summary aria-label="Diğer seçenekler" title="Diğer: sonraya bırak (P). Şık seç: A–E, bahis: 1 2 3, sağ tık: ele, G: yapay zeka, R: şıkları gizle">⋯</summary>
