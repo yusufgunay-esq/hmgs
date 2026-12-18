@@ -8,10 +8,19 @@
    2000 kademeli yardım; generation effect): ipucu cevabı vermez, doğruyu
    öğrencinin KENDİSİ üretmesini sağlar. Her kademe GERÇEK bilgi taşır; taşıyacak
    içerik yoksa kademe hiç üretilmez (süs kademe, "şuna odaklan" dolgusu yok).
-     1. Odak  : hangi kural? Yalnız konu adı (+ ters kökse tek satır uyarı).
+     1. Odak  : hangi kural? Konu adı + sorunun kavram etiketi (konu kartı yoksa
+                sorunun kendi topicTitle/tags alanı; ders adı yalnız son çare,
+                çünkü şeritte zaten yazıyor). Ters kökse tek satır uyarı.
                 Kanun/madde numarası ASLA yok: HMGS madde numarası sormaz.
      2. Kural : doğru şık ve sayılar "___" ile maskelenmiş kural cümlesi
                 (boşluk doldurmalı hatırlama) ya da öncüllü soruda tek öncülün durumu.
+                Boşluk üretilemezse etiket dürüstçe "Kural" olur, "tamamla" değil.
+
+   18 Aralık 2026 ölçümü (questions_ai.js, 305 soru): "Kuralı tamamla"
+   ipuçlarının 83/108'i açıklamanın başındaki "Doğru: E." önekini taşıyordu,
+   yani doğru şık HARFİNİ söylüyordu; 74/108'inde boşluk yoktu; madde silme
+   "2577 sayılı İ-a uyarınca" gibi kırık cümle bırakıyordu (JS \b Türkçe
+   harfi tanımaz). Üçü de düzeltildi; ölçüm aracı: studio/test/ipucu_olcum.mjs.
 
    SIZINTI KALKANI: Her metin parçası ekrana basılmadan önce `leaksAnswer()`
    filtresinden geçer. Doğru şık harfini veya doğru şıkkın ayırt edici metnini
@@ -65,14 +74,49 @@ function contentWords(s) {
   return out;
 }
 
+/* Sayı-kelime eşleşmesi: şık "7 gün", açıklama "yedi gün" diyebilir (ya da tersi).
+   Yalnız birimle birlikte çevrilir: tek başına "bir" belirsiz tanımlıktır. */
+const UNIT = 'gün|hafta|ay|yıl|saat|dakika|tl|lira|kat';
+const ONES = ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'];
+const TENS = ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan'];
+const NUM_WORD = new Map();
+for (let t = 0; t < 10; t++) for (let o = 0; o < 10; o++) {
+  const n = t * 10 + o;
+  if (n) NUM_WORD.set(n, [TENS[t], ONES[o]].filter(Boolean).join(' '));
+}
+NUM_WORD.set(100, 'yüz');
+const WORD_NUM = new Map([...NUM_WORD].map(([n, w]) => [w, n]));
+const NUM_WORD_RE = new RegExp(`(?<![\\p{L}])(${[...WORD_NUM.keys()].sort((a, b) => b.length - a.length).join('|')})\\s+(${UNIT})`, 'giu');   // ek serbest: "iki haftadır"
+
+/** "yedi gün" → "7 gün" (yalnız birimli sayılar). */
+function digitize(s) {
+  // Önce Türkçe küçült: "İki hafta" → "iki hafta" (JS /i bayrağı İ↔i eşlemez).
+  return String(s || '').toLocaleLowerCase('tr')
+    .replace(NUM_WORD_RE, (m, w, u) => `${WORD_NUM.get(w)} ${u}`);
+}
+
 function numberTokens(s) {
-  const n = normTr(s);
+  const n = normTr(digitize(s));
   const out = [];
-  for (const m of n.matchAll(/\d+(?:[.,/]\d+)?(?:\s*(?:gün|hafta|ay|yıl|saat|tl|lira|bin|milyon|kat))?/g)) {
+  for (const m of n.matchAll(new RegExp(`\\d+(?:[.,/]\\d+)?(?:\\s*(?:${UNIT}|bin|milyon))?`, 'g'))) {
     out.push(m[0].trim());
   }
   return out;
 }
+
+/** Bir sayı belirtecinin metinde aranacak biçimleri: "7 gün" → ["7 gün", "yedi gün"]. */
+function numberForms(tok) {
+  const forms = [tok];
+  const m = /^(\d+)\s*(\S+)?$/.exec(tok);
+  if (m && m[2] && NUM_WORD.has(+m[1])) {
+    const w = `${NUM_WORD.get(+m[1])} ${m[2]}`;
+    forms.push(w, w.charAt(0).toLocaleUpperCase('tr') + w.slice(1));   // cümle başı "İki hafta"
+  }
+  return forms;
+}
+
+/* Açıklamanın başındaki cevap beyanı: "Doğru: E." · "Doğru cevap C'dir." · "Cevap: B)" */
+const ANSWER_PREFIX = /^\s*(?:(?:doğru|dogru)(?:\s+(?:cevap|yanıt|şık|seçenek))?|cevap|yanıt)\s*[:\-–]?\s*[A-E](?:'?(?:dir|dır|dur|dür|tir|tır|tur|tür))?\s*[.):,;]?\s*/iu;
 
 function correctOptionText(q) {
   if (!q || !Array.isArray(q.options)) return '';
@@ -94,6 +138,7 @@ export function leaksAnswer(text, q) {
 
   // 1. Açık şık harfi beyanı
   if (/(?:doğru\s+(?:cevap|şık|seçenek)|cevap)\s*[:\-]?\s*[a-e](?![a-zçğıöşü])/i.test(raw)) return true;
+  if (/(?:^|[\s(])doğru\s*[:\-–]\s*[A-E](?![\p{L}])/iu.test(raw)) return true;
   if (/(?:^|[\s(])[A-E]\s*(?:şıkkı|seçeneği)\s*(?:doğru|yanlış)/i.test(raw)) return true;
   if (q.correct && new RegExp(`\\b${escapeRe(q.correct)}\\)\\s`, 'i').test(raw)) return true;
 
@@ -118,10 +163,13 @@ export function leaksAnswer(text, q) {
   }
 
   // 4. Doğru şıktaki kökte geçmeyen sayı/süre/kesir değerleri (ör. "151", "1 yıl", "2/3")
-  const ansNums = numberTokens(ansRaw).filter(num => !stemN.includes(num));
+  // Sayı-kelime eşdeğeri de yakalanır: şık "7 gün" iken ipucu "yedi gün" diyemez.
+  const stemD = normTr(digitize(q.stem || ''));
+  const ntD = normTr(digitize(raw));
+  const ansNums = numberTokens(ansRaw).filter(num => !stemD.includes(num));
   for (const num of ansNums) {
     const re = new RegExp(`(?<![0-9])${escapeRe(num)}(?![0-9])`, 'i');
-    if (re.test(nt)) return true;
+    if (re.test(ntD)) return true;
   }
 
   // 5. Doğru şıkkın kökte geçmeyen ayırt edici içerik kelimelerinin çoğunluk örtüşmesi
@@ -184,49 +232,108 @@ function safeTopic(q) {
   return topicMatchesQuestion(raw, q) ? raw : null;
 }
 
-/** HMGS madde numarası sormaz: ipucu metninden kanun/madde künyesini siler. */
-const ARTICLE_REF = /\b(?:[A-ZÇĞİÖŞÜ]{2,8}\s+)?(?:m|md)\.\s*\d+(?:\/\d+)?(?:-\d+)?(?:\s*(?:vd\.|ve\s+devamı))?/g;
-const ARTICLE_LEFT = /\b(?:m|md)\.\s*\d|\bmadde\s*\d|\b\d{3,4}\s+sayılı\b/i;
+/** HMGS madde numarası sormaz: ipucu metninden madde künyesini siler.
+ *  Kanun ADI kalır ("TMK m. 989 uyarınca" → "TMK uyarınca"): hangi çekmece
+ *  olduğunu söyler, numara ezberletmez. JS'nin \b'si Türkçe harfi tanımadığı
+ *  için sınırlar \p{L} ile kurulur ("İYUK m. 2/1-a" eskiden "İ-a" bırakıyordu). */
+const ART_NUM = String.raw`\d+(?:\/\d+)?(?:-[\p{L}\d]+)?(?:\s*\([\p{L}\d]+\))?`;
+const ARTICLE_REF = new RegExp(String.raw`(?<![\p{L}\d])(?:m|md|madde)\.?\s*${ART_NUM}(?:\s*(?:,|ve|ile|-)\s*${ART_NUM})*(?:\s*(?:vd\.|ve\s+devamı))?`, 'giu');
+const LAW_NO = /(?<![\p{L}\d])\d{3,4}\s+sayılı\s+/giu;
+const ARTICLE_LEFT = /(?<![\p{L}])(?:m|md)\.\s*\d|(?<![\p{L}])madde\s*\d|(?<![\p{L}\d])\d{3,4}\s+sayılı(?![\p{L}])/iu;
 
 function stripArticleRefs(s) {
   return String(s || '')
-    .replace(/\s*\([^)]*\b(?:m|md)\.\s*\d[^)]*\)/g, '')
+    .replace(/\s*\([^)]*(?<![\p{L}])(?:m|md)\.\s*\d[^)]*\)/gu, '')
     .replace(ARTICLE_REF, '')
+    .replace(LAW_NO, '')
     .replace(/\s+([,.;:])/g, '$1')
     .replace(/\(\s*\)/g, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
 }
 
-/** Açıklama veya kural metnindeki doğru şık/sayı parçalarını "___" ile maskeler. */
-function maskRuleSentence(raw, q) {
+/** Bir maskeleme adayının kelime düzeyinde ___ ile örtülmesi (Türkçe harf sınırlı). */
+function maskWordStems(s, stems) {
+  let n = 0;
+  const out = s.replace(/[\p{L}]+/gu, w => {
+    const k = normTr(w).slice(0, 5);
+    if (w.length >= 4 && stems.has(k)) { n++; return '___'; }
+    return w;
+  });
+  return { text: out, n };
+}
+
+/**
+ * Açıklama veya kural metnindeki doğru şık/sayı parçalarını "___" ile maskeler.
+ * @returns {{text:string, cloze:boolean}} cloze: en az bir gerçek boşluk açıldı mı
+ */
+function maskRule(raw, q) {
   let s = String(raw || '')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!s) return '';
+  if (!s) return { text: '', cloze: false };
 
-  s = s.replace(/^(?:(?:ezber|not|dikkat|kural|özet)\s*[:\-]\s*)/i, '');
-  s = s.replace(/^(?:doğru\s+(?:cevap|şık|seçenek)\s*[A-E](?:'dir|'dır|'dur|'dür)?[.,:;]?\s*)/i, '');
-  s = s.replace(/\b[A-E]\s*(?:şıkkı|seçeneği)\s*(?:doğrudur|yanlıştır|doğru|yanlış)[.,:;]?\s*/gi, '');
+  s = s.replace(ANSWER_PREFIX, '');
+  s = s.replace(/^(?:(?:ezber|not|dikkat|kural|özet|püf)\s*[:\-]\s*)/i, '');
+  s = s.replace(ANSWER_PREFIX, '');
+  s = s.replace(/(?<![\p{L}])[A-E]\s*(?:şıkkı|seçeneği)\s*(?:doğrudur|yanlıştır|doğru|yanlış)[.,:;]?\s*/giu, '');
   s = stripArticleRefs(s);
 
   const ansRaw = correctOptionText(q);
   const ansN = normTr(ansRaw);
   const stemN = normTr(q.stem || '');
+  const stemD = normTr(digitize(q.stem || ''));
+  const before = s;
 
   if (ansRaw && ansRaw.length >= 3 && !isRomanOption(ansRaw) && !stemN.includes(ansN)) {
-    s = s.replace(new RegExp(escapeRe(ansRaw), 'gi'), '___');
+    s = s.replace(new RegExp(escapeRe(ansRaw.replace(/[.\s]+$/, '')), 'giu'), '___');
   }
 
-  const ansNums = numberTokens(ansRaw).filter(num => !stemN.includes(num));
+  const ansNums = numberTokens(ansRaw).filter(num => !stemD.includes(num));
   for (const num of ansNums) {
-    s = s.replace(new RegExp(`(?<![0-9])${escapeRe(num)}(?![0-9])`, 'gi'), '___');
+    for (const f of numberForms(num)) {
+      // Birimli sayıdan sonra Türkçe ek gelebilir ("iki haftadır" → "___dır").
+      const son = /\p{L}$/u.test(f) ? '' : '(?![\\p{L}\\d])';
+      s = s.replace(new RegExp(`(?<![\\p{L}\\d])${escapeRe(f)}${son}`, 'giu'), '___');
+    }
   }
 
-  s = s.replace(/(?:___\s*){2,}/g, '___ ').replace(/\s{2,}/g, ' ').trim();
-  return s;
+  // Şık metni cümlede birebir yoksa: şıkkın kökte geçmeyen ayırt edici
+  // kelimeleri tek tek örtülür. Cümlenin yarısından fazlası örtülecekse
+  // boşluk değil bilmece olur: o aday bırakılır (cloze:false, metin yine maskeli).
+  if (s === before && ansRaw && !isRomanOption(ansRaw)) {
+    const stemW = new Set(contentWords(stemN).map(w => w.slice(0, 5)));
+    const stems = new Set(contentWords(ansRaw).map(w => w.slice(0, 5)).filter(w => !stemW.has(w)));
+    if (stems.size) {
+      const m = maskWordStems(s, stems);
+      const total = contentWords(before).length || 1;
+      if (m.n && m.n / total <= 0.4) s = m.text;
+    }
+  }
+
+  s = s.replace(/___(?:[\s,]*(?:ve|veya|ile)?[\s,]*___)+/gu, '___').replace(/\s{2,}/g, ' ').trim();
+  return { text: s, cloze: s.includes('___') };
+}
+
+/** Geriye dönük ad: maskelenmiş metin. */
+function maskRuleSentence(raw, q) { return maskRule(raw, q).text; }
+
+/** Sorunun kendi kavram etiketleri (tags), sızdırmayanlar, en fazla iki. */
+function safeTags(q, exclude = '') {
+  const ex = normTr(exclude);
+  const out = [];
+  for (const t of Array.isArray(q.tags) ? q.tags : []) {
+    const s = stripArticleRefs(String(t || '').replace(/[_]+/g, ' ')).trim();
+    if (s.length < 3 || s.length > 48 || ARTICLE_LEFT.test(s)) continue;
+    if (!/\s/.test(String(t)) && /^[a-z0-9_\-çğıöşü]+$/.test(String(t))) continue;   // makine etiketi (sure, hmgs-benzeri…)
+    if (ex && (ex.includes(normTr(s)) || normTr(s).includes(ex))) continue;
+    if (leaksAnswer(s, q)) continue;
+    out.push(s);
+    if (out.length >= 2) break;
+  }
+  return out;
 }
 
 /**
@@ -235,7 +342,10 @@ function maskRuleSentence(raw, q) {
  */
 function buildFocus(q) {
   const topic = safeTopic(q);
-  let label = cleanTopicTitle(topic);
+  // Konu kartı yoksa sorunun kendi topicTitle alanı (AI/deneme sorularında dolu);
+  // aynı ilgililik testinden geçer.
+  const ownTitle = !topic && q.topicTitle ? { title: q.topicTitle } : null;
+  let label = cleanTopicTitle(topic || (topicMatchesQuestion(ownTitle, q) ? ownTitle : null));
   // Başlıkta ":" sonrası genelde kanun/madde dökümü gelir ("Vergi Suçları: VUK m. 359 Bentleri…"): yalnız kavram kalır.
   if (label.includes(':')) label = label.split(':')[0].trim();
   label = stripArticleRefs(label);
@@ -245,6 +355,18 @@ function buildFocus(q) {
     label = broader && !leaksAnswer(broader, q) ? broader : '';
   }
   let tag = 'Konu';
+  // Başlık çok uzunsa (ADHD: tek bakışta okunmalı) ilk anlamlı parçası kalır.
+  if (label.length > 70) {
+    const cut = label.slice(0, 64);
+    const sp = cut.lastIndexOf(' ');
+    label = (sp > 30 ? cut.slice(0, sp) : cut).replace(/[\s,;:–—-]+(?:ve|ile)?$/u, '').trim() + '…';
+  }
+  // Kavram etiketi konu adından daha keskin bir işaret verir ("Taşınır Davası").
+  const tags = safeTags(q, label);
+  if (tags.length) {
+    if (label) label = `${label} › ${tags[0]}`;
+    else { label = tags.join(' · '); tag = 'Kavram'; }
+  }
   if (!label) {
     const subj = subjectName(q.subjectId);
     if (subj && !leaksAnswer(subj, q)) { label = subj; tag = 'Ders'; }
@@ -278,14 +400,26 @@ function buildRule(q) {
     return { tag: 'Öncül', text: `${pick}. öncül ${truth.has(pick) ? 'doğru' : 'yanlış'}`, rule: false };
   }
 
+  /* Adaylar toplanır, sonra seçilir: boşluklu (cloze) aday her zaman önce,
+     çünkü doğruyu öğrencinin KENDİSİ üretmesi ipucunun bütün amacıdır.
+     Açıklamadaki "Ezber:" cümlesi kuralın en damıtılmış hâlidir: öne alınır.
+     Boşluk açılamayan aday yalnız başka yol yoksa, dürüst "Kural" etiketiyle. */
+  const adaylar = [];
+  const ekle = (raw, minLen) => {
+    const { text, cloze } = maskRule(raw, q);
+    if (text.length < minLen || text.replace(/___/g, '').trim().length < minLen * 0.6) return;
+    if (ARTICLE_LEFT.test(text) || leaksAnswer(text, q)) return;
+    adaylar.push({ text, cloze });
+  };
+
   if (q.explanation) {
-    for (const raw of splitSentences(String(q.explanation).replace(/\n+/g, ' '))) {
-      if (/\b[A-E]\s*(?:şıkkı|seçeneği)\b/i.test(raw)) continue;
+    const cumleler = splitSentences(String(q.explanation).replace(/\n+/g, ' '))
+      .map((raw, i) => ({ raw, i, ezber: /^\s*(?:ezber|püf|kural)\s*[:\-]/i.test(raw) }))
+      .sort((a, b) => (b.ezber - a.ezber) || (a.i - b.i));
+    for (const { raw } of cumleler) {
+      if (/(?<![\p{L}])[A-E]\s*(?:şıkkı|seçeneği)(?![\p{L}])/iu.test(raw)) continue;
       if (raw.length < 30 || raw.length > 260) continue;
-      const masked = maskRuleSentence(raw, q);
-      if (masked.length >= 28 && !ARTICLE_LEFT.test(masked) && !leaksAnswer(masked, q)) {
-        return { tag: 'Kuralı tamamla', text: masked, rule: true };
-      }
+      ekle(raw, 28);
     }
   }
 
@@ -296,13 +430,21 @@ function buildRule(q) {
       for (const field of [chunk.detail, chunk.text]) {
         if (!field) continue;
         const first = splitSentences(String(field))[0] || String(field);
-        const masked = maskRuleSentence(first.slice(0, 220), q);
-        if (masked.length >= 25 && !ARTICLE_LEFT.test(masked) && !leaksAnswer(masked, q)) {
-          return { tag: 'Kuralı tamamla', text: masked, rule: true };
-        }
+        ekle(first.slice(0, 220), 25);
       }
     }
   }
+
+  // Boşluk sayısı: 1-2 boşluk tek bakışta çözülür; 3+ boşluk bilmeceye döner
+  // (ADHD: çalışma belleği yükü). Az boşluklu aday, sıra korunarak öne geçer.
+  const bos = a => (a.text.match(/___/g) || []).length;
+  const sec = adaylar.find(a => a.cloze && bos(a) <= 2)
+    || adaylar.find(a => a.cloze && bos(a) <= 3)
+    || adaylar.find(a => !a.cloze)
+    || null;
+  if (sec) return sec.cloze
+    ? { tag: 'Kuralı tamamla', text: sec.text, rule: true }
+    : { tag: 'Kural', text: sec.text, rule: true };
 
   try {
     const notlar = ilgiliNotlar(q, { en: 1 });

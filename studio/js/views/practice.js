@@ -394,7 +394,7 @@ export function render() {
           </div>
 
           <div class="q-main-foot" id="q-actions">
-            <button class="btn btn-2 btn-s" data-act="practice-hint" title="3 kademeli ipucu (H)">İpucu</button>
+            <button class="btn btn-2 btn-s" data-act="practice-hint" title="Kademeli ipucu: önce konu, sonra boşluklu kural (H)">İpucu</button>
             <button class="btn btn-2 btn-s" data-act="dontknow" title="Boş bırak, çözümü göster">Bilmiyorum</button>
             <details class="q-more">
               <summary aria-label="Diğer seçenekler" title="Diğer: sonraya bırak (P), yapay zeka (G), seansı bitir. Şık seç: A–E, bahis: 1 2 3">⋯</summary>
