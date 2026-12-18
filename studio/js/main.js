@@ -11,6 +11,7 @@
    veya yeniden yayınlama yasaktır. Lisans: depo kökündeki LICENSE dosyası. */
 
 import { $, $$, toast } from './ui.js';
+import { initMotion, animateReveal, scheduleIndicatorSync } from './motion.js';
 import { initData, initDataAsync, populateData, topicById, questionById } from './data.js';
 import { load, save, daysLeft, state, getSettings, updateSettings, importTakipExams, reconcilePastData, onAnswer, todayKey } from './store.js';
 import { koc } from './koc.js';
@@ -96,6 +97,7 @@ export function applyFontSize(fontSize) {
   } else {
     document.documentElement.removeAttribute('data-font-size');
   }
+  scheduleIndicatorSync(false);
 }
 
 try {
@@ -174,6 +176,7 @@ function show(view, push = true) {
     try { history.pushState({ view }, '', '#' + view); } catch (e) {}
   }
   window.scrollTo({ top: 0, behavior: 'instant' });
+  scheduleIndicatorSync(true);
 }
 
 /**
@@ -307,6 +310,7 @@ document.addEventListener('click', async e => {
       if (m === 'hafif' || m === 'dengeli' || m === 'yogun') {
         updateAdhdSettings({ tempoMod: m });
         today.render();
+        scheduleIndicatorSync(true);
       }
       break;
     }
@@ -370,12 +374,7 @@ document.addEventListener('click', async e => {
       break;
     case 'reveal': {
       const body = el.nextElementSibling;
-      if (body) {
-        const open = body.style.display !== 'none';
-        body.style.display = open ? 'none' : 'block';
-        const hint = el.querySelector('.hint');
-        if (hint) hint.textContent = open ? 'göster' : 'kapat';
-      }
+      if (body) animateReveal(el, body);
       break;
     }
 
@@ -431,6 +430,8 @@ document.addEventListener('click', async e => {
     case 'akim-park':          akim.park(); break;
     case 'akim-hint':          akim.stepHint(); break;
     case 'akim-hint-close':    akim.closeHint(); break;
+    case 'akim-reveal-ans':    akim.revealSecondChance(); break;
+    case 'akim-more':          akim.toggleMore(); break;
     case 'akim-dontknow':      akim.dontKnow(); break;
     case 'akim-next':          akim.next(); break;
     case 'akim-toggle-attention': akim.toggleAttention(); break;
@@ -964,6 +965,7 @@ async function boot() {
     const curSettings = getSettings();
     applyTheme(curSettings.theme || 'system');
     applyFontSize(curSettings.fontSize || 'normal');
+    initMotion();
 
     const rep = await initDataAsync();
 
